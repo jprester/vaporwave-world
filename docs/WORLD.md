@@ -178,14 +178,39 @@ a door back to each, so it's the hub:
   cave, the stockroom, the mall, for Television City's window, and the
   powerhouse, for the monitor on the control desk). Hide
   new worlds' groups via its `others` prop.
-- **Assets:** no new binary assets unless their license is certain. Poly
-  Haven (CC0) is fine: record each download in `ASSETS.md`, compress meshes
-  (`@gltf-transform/cli optimize --compress meshopt --texture-compress
-  webp`), use 1K textures, and load them lazily with the world that uses
-  them. Otherwise use procedural canvas textures (`cave/textures.ts`,
-  `stockroom/textures.ts`, `mall/textures.ts`), shaders, and the existing
-  GLBs. `stockroom/models.ts` has `useFittedModel` to clone a GLB at a
-  given height, standing on y = 0.
+- **Assets:** two kinds of binary asset are allowed; nothing else unless
+  its license is certain.
+  - **Downloaded, CC0** (Poly Haven): record each in `ASSETS.md`, compress
+    meshes (`@gltf-transform/cli optimize --compress meshopt
+    --texture-compress webp`), use 1K textures.
+  - **Generated locally** with the tools on this Mac (licenses are fine for
+    this non-commercial project): `sa3` (Stable Audio 3) for ambience loops,
+    one-shot sounds and boombox tracks; `img` (Z-Image Turbo) for images
+    canvas code does badly (posters, signage with readable text, paintings,
+    cover art, billboards) and, when a procedural one looks weak, tileable
+    surfaces (`img --tile`); `texmaps` (DeepBump) for a normal map on a
+    hero surface only. Record each in `ASSETS.md`'s generated table with
+    the model, the full prompt and the seed, so it can be regenerated.
+  - **Formats:** images 1K or smaller as WebP (`cwebp -q 82`); normal maps
+    WebP, GL convention (+Y) only, never a DX copy; no height maps (use
+    them only to make the normal). Ambience and effects as mono MP3 at
+    96 kbps (`ffmpeg -i in.wav -ac 1 -b:a 96k out.mp3`); boombox tracks
+    stereo 128 kbps. Make loops seamless before encoding (crossfade the
+    tail into the head), and loop them through Web Audio buffers, trimming
+    the MP3's encoder padding, so there's no gap.
+  - **Budget:** at most **2 MB** of new assets per world (images + sounds),
+    and at most one new boombox track (≤ 4 MB) per round. Put files in
+    `public/textures/<world>/` and `public/sounds/<world>/` and load them
+    lazily with the world that uses them, never at startup.
+  - Procedural canvas textures (`cave/textures.ts`, `stockroom/textures.ts`,
+    `mall/textures.ts`), shaders and the existing GLBs are still the first
+    choice for surfaces: they weigh nothing. Generated ambience can replace
+    or layer over the synthesized beds in `musicStore.ts`.
+  - **Concept art** (see the surprise-round skill) is not a game asset: it
+    lives in `docs/concept/`, outside `public/`, as JPEG ≤ 1280 px wide.
+
+  `stockroom/models.ts` has `useFittedModel` to clone a GLB at a given
+  height, standing on y = 0.
 - **Rendering:** App sets ACES tone mapping, but `@react-three/postprocessing`'s
   EffectComposer sets the renderer to `NoToneMapping` while it's mounted,
   and no pass in the chain tone-maps, so (going by the code) frames reach

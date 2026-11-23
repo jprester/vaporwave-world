@@ -43,6 +43,20 @@ User's hint for this round (may be empty): $ARGUMENTS
 - Scope it to what you can build *and verify* well in one session: one
   world of roughly the mall's or motel's richness, not three thin ones.
 
+## 2b. Concept art (before any code)
+
+- Render the idea with `img` (it runs locally and takes seconds): 2–3
+  `--wide` takes of the main view, plus one of any key detail. Put the
+  prompt's palette in words (pink, lilac, teal, sunset gradient, neon,
+  glossy tile, retro props) so the image is vaporwave and not just
+  "a room".
+- **Look at every image.** If it reads as plain realism (industrial,
+  grey, cold with no colour), rework the idea or the palette before
+  building: that drift is what the user flagged after round 4.
+- Keep the best one as `docs/concept/round-N.jpg` (JPEG, ≤ 1280 px wide;
+  `sips -Z 1280 -s format jpeg in.png --out docs/concept/round-N.jpg`)
+  and build toward it. Scratch takes stay in the scratchpad.
+
 ## 3. Build
 
 Follow the technical rules in the bible. In short, for a new world:
@@ -58,9 +72,20 @@ Follow the technical rules in the bible. In short, for a new world:
   kind of space), and the door in the world it's entered from (with its
   `DoorTrigger` and its entry in that level's doors).
 - Lazy-load it like the mall and the motel, and call `markWorldReady`.
-- No new binary assets unless the bible's asset rule allows it (Poly Haven
-  CC0, recorded in `ASSETS.md`). Prefer procedural textures, shaders and the
-  existing GLBs.
+- **Assets** follow the bible's asset rule (formats, ≤ 2 MB per world,
+  lazy loading, every file in `ASSETS.md` with model, prompt and seed).
+  Surfaces stay procedural first. Use the local generators where they
+  beat code:
+  - **Sound, every round:** give the world its own ambience. Generate a
+    20–40 s bed with `sa3 "<sound, not story>" 30 sm-sfx --seed S --out
+    <scratch>/x.wav` (or `medium` for tonal drones), 2–3 seeds, plus any
+    one-shots it needs (a door, a machine, a chime). Crossfade loops,
+    encode to mono 96 kbps MP3, and wire them into the world's acoustic
+    mode in `musicStore.ts`. A new boombox track is optional (one per
+    round, `sm-music` or `medium`, instrumental vaporwave/lo-fi).
+  - **Images:** `img` for posters, signs with text, paintings, screens,
+    cover art. Check spelling in the image. 1K WebP.
+  - **Normals:** `texmaps` only for a hero surface seen up close.
 - Run `npx tsc --noEmit -p .` as you go.
 
 Keep the **Pitfalls** list open while you build. They are the mistakes this
@@ -97,6 +122,11 @@ scripts in your scratchpad, not the repo.
 6. If you changed an existing world, screenshot it too and rerun its door
    test.
 7. `git diff --check` is clean.
+8. **Audio and asset checks.** You can't hear, so measure: `ffmpeg -i f.mp3
+   -af ebur128 -f null -` (ambience around -30 to -24 LUFS, one-shots
+   under the music), confirm no clipping, confirm the loop point has no
+   gap. `du -ch public/textures/<world> public/sounds/<world>` is within
+   the 2 MB budget.
 
 ## 5. Log, commit, merge
 
@@ -122,5 +152,7 @@ Tell the user, briefly and in plain words:
   island.
 - Two or three things worth finding there.
 - Anything you couldn't finish or verify, said plainly.
+- The concept image (`docs/concept/round-N.jpg`) and each generated sound
+  with its path, so the user can listen and ask for another seed.
 - That it's merged into `main` locally (not pushed), and that
   `git revert -m 1 <merge commit>` undoes the whole round.

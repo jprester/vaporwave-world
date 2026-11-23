@@ -157,7 +157,7 @@ New worlds arrive in "surprise rounds". Run the project skill in [Claude Code](h
 /surprise-round something underwater # or give it a nudge
 ```
 
-Claude reads the world bible ([docs/WORLD.md](docs/WORLD.md)), picks the next room in the dream (usually pulling on an open thread from an earlier round), builds it on a `claude/surprise-round-N` branch, and checks it in headless Chromium: build, door test, screenshots, scripted walks and the flicker detector, fixing what it finds. It then logs the round in the bible and merges it into `main` locally (no push, no PR). `git revert -m 1 <merge commit>` undoes a round. A round is a large job, so run it when you have usage to spare. The skill is defined in `.claude/skills/surprise-round/SKILL.md`; the rules and known pitfalls it builds by live in the bible.
+Claude reads the world bible ([docs/WORLD.md](docs/WORLD.md)), picks the next room in the dream (usually pulling on an open thread from an earlier round), builds it on a `claude/surprise-round-N` branch, and checks it in headless Chromium: build, door test, screenshots, scripted walks and the flicker detector, fixing what it finds. Before building, it renders concept art locally with Z-Image Turbo to keep the look vaporwave, and it gives each world its own ambience and sounds made locally with Stable Audio 3 (small files, logged in [ASSETS.md](ASSETS.md)). It then logs the round in the bible and merges it into `main` locally (no push, no PR). `git revert -m 1 <merge commit>` undoes a round. A round is a large job, so run it when you have usage to spare. The skill is defined in `.claude/skills/surprise-round/SKILL.md`; the rules and known pitfalls it builds by live in the bible.
 
 ## Credits
 
