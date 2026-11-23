@@ -53,7 +53,8 @@ let autoStartArmed = false;
 //                        │                        └─ reverb → paWet ─┤
 //                        └─ ceiling speaker (mono, ─┬─ mallDry ──────┤
 //                             band-limit)           └─ atrium → mallWet
-//   room tone + fluorescent hum ────────────── ambienceGain ─────────┘
+//   room tone + fluorescent hum ────────────── ambienceGain ─────────┤
+//   recorded bed per space (looped buffer) ──── bed gain ────────────┘
 //
 // On the island the music plays straight ("open"). In the cave it comes out of
 // the video wall ("tv"): small, tinny and overdriven, placed in 3D so it gets
@@ -105,6 +106,25 @@ const AMBIENCE_LEVEL: Record<Acoustics, number> = {
   plant: 0.6,
   pool: 0.2,
 };
+// Recorded beds: one looping ambience per space, generated with Stable Audio 3
+// (see ASSETS.md), layered over the synthesized room tone above. Each is
+// fetched the first time its space is entered and crossfaded with the rest.
+// The files are a 30 s seamless loop with BED_PAD seconds of wrapped audio on
+// each side, so looping BED_PAD..BED_PAD+30 stays seamless whether or not the
+// browser trims the MP3 encoder delay. Levels are for beds at -24 LUFS.
+const BED_LOOP_SECONDS = 30;
+const BED_PAD = 0.25;
+const BEDS: Record<Acoustics, { url: string; level: number }> = {
+  open: { url: "/sounds/island/ambience.mp3", level: 0.3 },
+  tv: { url: "/sounds/cave/ambience.mp3", level: 0.35 },
+  hall: { url: "/sounds/stockroom/ambience.mp3", level: 0.45 },
+  mall: { url: "/sounds/mall/ambience.mp3", level: 0.3 },
+  court: { url: "/sounds/motel/ambience.mp3", level: 0.45 },
+  plant: { url: "/sounds/powerhouse/ambience.mp3", level: 0.5 },
+  pool: { url: "/sounds/lido/ambience.mp3", level: 0.3 },
+};
+const bedGains = new Map<Acoustics, GainNode>();
+const bedRequested = new Set<Acoustics>();
 let acoustics: Acoustics = "open";
 let audioCtx: AudioContext | null = null;
 let graphFailed = false;
@@ -376,6 +396,34 @@ function hallImpulse(ctx: AudioContext, space: Space = CONCRETE_HALL) {
   return buffer;
 }
 
+function loadBed(mode: Acoustics) {
+  const ctx = audioCtx;
+  if (!ctx || !master || bedRequested.has(mode)) return;
+  bedRequested.add(mode);
+  const out = master;
+  fetch(BEDS[mode].url)
+    .then((r) => {
+      if (!r.ok) throw new Error(`${r.status} ${r.url}`);
+      return r.arrayBuffer();
+    })
+    .then((data) => ctx.decodeAudioData(data))
+    .then((buffer) => {
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      gain.connect(out);
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      src.loopStart = BED_PAD;
+      src.loopEnd = Math.min(buffer.duration, BED_PAD + BED_LOOP_SECONDS);
+      src.connect(gain);
+      src.start(0, BED_PAD);
+      bedGains.set(mode, gain);
+      applyAcoustics();
+    })
+    .catch((err) => console.warn("Ambience bed failed to load:", err));
+}
+
 function ensureGraph() {
   if (audioCtx || graphFailed || audioElements.length === 0) return;
   try {
@@ -575,6 +623,10 @@ function applyAcoustics(immediate = false) {
     [poolWater.gain, pool ? POOL_WATER_LEVEL : 0],
     [ambienceGain.gain, AMBIENCE_LEVEL[acoustics]],
   ];
+  loadBed(acoustics);
+  for (const [mode, gain] of bedGains) {
+    targets.push([gain.gain, mode === acoustics ? BEDS[mode].level : 0]);
+  }
   const now = audioCtx.currentTime;
   for (const [param, value] of targets) {
     if (immediate) param.value = value;

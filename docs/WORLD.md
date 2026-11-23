@@ -172,6 +172,12 @@ a door back to each, so it's the hub:
   bright 5.2 s wet-tile reverb with a fast flutter of early reflections,
   over lapping water and drips, rendered once into looping buffers).
   Reverbs are `Space`s passed to `hallImpulse`.
+  Each mode also has a recorded **ambience bed** (`BEDS` in `musicStore.ts`,
+  `public/sounds/<world>/ambience.mp3`, generated with Stable Audio 3),
+  fetched the first time the mode is entered and crossfaded with the others,
+  layered over the synthesized room tone. A new mode needs a bed: a 30 s
+  seamless loop with 0.25 s of wrapped audio padding each end, at -24 LUFS
+  (see `ASSETS.md`).
   Add a mode rather than special-casing one.
 - **Plato TV** (`IslandFeed.tsx`) renders the island into a texture while any
   world in `WATCHES_TV` (Scene) is current or being travelled to (the

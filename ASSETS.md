@@ -32,5 +32,12 @@ Record the full prompt and seed so any file can be regenerated.
 
 | File | Tool / model | Prompt | Seed | Processing |
 | ---- | ------------ | ------ | ---- | ---------- |
+| `public/sounds/island/ambience.mp3` | Stable Audio 3, `sm-sfx` | calm ocean waves gently lapping against a tiled stone platform, soft warm evening breeze, very distant seagulls, peaceful, no music | 11 | 34 s → skip 0.5 s, 30 s loop with 3 s equal-power crossfade, 0.25 s wrapped pad each side, -24 LUFS, mono MP3 96 kbps (360 KB) |
+| `public/sounds/cave/ambience.mp3` | Stable Audio 3, `sm-sfx` | empty hotel conference room tone, quiet air conditioning, faint high pitched CRT television whine and soft static hiss, no voices, no music | 12 | 34 s → skip 0.5 s, 30 s loop with 3 s equal-power crossfade, 0.25 s wrapped pad each side, -24 LUFS, mono MP3 96 kbps (360 KB) |
+| `public/sounds/stockroom/ambience.mp3` | Stable Audio 3, `sm-sfx` | large empty warehouse ambience at night, distant ventilation rumble, faint fluorescent light buzz, occasional distant metal creak, no music | 13 | 34 s → skip 0.5 s, 30 s loop with 3 s equal-power crossfade, 0.25 s wrapped pad each side, -24 LUFS, mono MP3 96 kbps (360 KB) |
+| `public/sounds/mall/ambience.mp3` | Stable Audio 3, `sm-sfx` | empty shopping mall atrium after closing, soft air handling, faint echoing trickle of a fountain, spacious and quiet, no music, no voices | 14 | 34 s → skip 0.5 s, 30 s loop with 3 s equal-power crossfade, 0.25 s wrapped pad each side, -24 LUFS, mono MP3 96 kbps (360 KB) |
+| `public/sounds/motel/ambience.mp3` | Stable Audio 3, `sm-sfx` | summer evening outside a roadside motel, crickets, buzzing neon sign, distant highway traffic, ice machine hum, warm, no music | 15 | 34 s → skip 0.5 s, 30 s loop with 3 s equal-power crossfade, 0.25 s wrapped pad each side, -24 LUFS, mono MP3 96 kbps (360 KB) |
+| `public/sounds/powerhouse/ambience.mp3` | Stable Audio 3, `sm-sfx` | huge turbine hall ambience, deep steady generator rumble, low machinery hum, distant metallic resonance, fire roaring in a boiler far away, no music | 16 | 34 s → skip 0.5 s, 30 s loop with 3 s equal-power crossfade, 0.25 s wrapped pad each side, -24 LUFS, mono MP3 96 kbps (360 KB) |
+| `public/sounds/lido/ambience.mp3` | Stable Audio 3, `sm-sfx` | indoor swimming pool hall ambience, gentle water ripples, pool filter pump hum, echoing tiled room, distant soft splashes, no music, no voices | 17 | 34 s → skip 0.5 s, 30 s loop with 3 s equal-power crossfade, 0.25 s wrapped pad each side, -24 LUFS, mono MP3 96 kbps (360 KB) |
 
-None yet.
+Regenerate a bed with `sa3 "<prompt>" 34 sm-sfx --seed <seed> --out x.wav`, then process it the same way (looping and padding as `musicStore.ts` expects: `BED_PAD` 0.25 s, `BED_LOOP_SECONDS` 30).
