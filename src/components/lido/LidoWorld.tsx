@@ -8,6 +8,7 @@ import {
   CanvasTexture,
   CatmullRomCurve3,
   Color,
+  Euler,
   DoubleSide,
   ExtrudeGeometry,
   Group,
@@ -1710,6 +1711,36 @@ function frondGeometry() {
   return g;
 }
 
+// A frond's tip and widest point in its own space (it grows along +x), for
+// keeping the fronds inside the hall.
+const FROND_REACH = [new Vector3(3.3, -0.13, 0), new Vector3(2.2, 0.7, 0.55), new Vector3(2.2, 0.7, -0.55)];
+// The hall's inner faces the palms stand near, less a margin for the leaflets.
+const FROND_BOUNDS = {
+  x0: -C.HALL_IN + 0.3,
+  x1: C.HALL_IN - 0.3,
+  z0: C.NORTH_Z + 0.3,
+  z1: C.HALL_S - C.WALL_T / 2 - 0.3,
+};
+
+function frondRotation(i: number, k: number): [number, number, number] {
+  return [Math.sin(k * 3.3) * 0.18, i * 0.9 + (k / FRONDS) * Math.PI * 2, Math.sin(k * 1.9) * 0.2 - 0.05];
+}
+
+// Shrinks a frond (uniformly, from the crown) until every reach point is
+// inside the hall, so no frond goes through a wall.
+function frondScale(crown: Vector3, rot: [number, number, number]) {
+  const e = new Euler(...rot);
+  let s = 1;
+  for (const p of FROND_REACH) {
+    const d = p.clone().applyEuler(e);
+    const limit = (lo: number, hi: number, c: number, v: number) =>
+      v > 0 ? (hi - c) / v : v < 0 ? (lo - c) / v : Infinity;
+    s = Math.min(s, limit(FROND_BOUNDS.x0, FROND_BOUNDS.x1, crown.x, d.x));
+    s = Math.min(s, limit(FROND_BOUNDS.z0, FROND_BOUNDS.z1, crown.z, d.z));
+  }
+  return Math.max(0.12, s);
+}
+
 function Palms({ a }: { a: Assets }) {
   const parts = useMemo(() => {
     const frond = frondGeometry();
@@ -1721,7 +1752,10 @@ function Palms({ a }: { a: Assets }) {
         new Vector3(lean.x * 0.6, h * 0.8, lean.z * 0.6),
         new Vector3(lean.x, h, lean.z),
       ]);
-      return { trunk: new TubeGeometry(curve, 14, 0.17, 9, false), top: curve.getPoint(1) };
+      const top = curve.getPoint(1);
+      const crown = top.clone().add(new Vector3(C.PALMS[i][0], 0, C.PALMS[i][1]));
+      const scales = Array.from({ length: FRONDS }, (_, k) => frondScale(crown, frondRotation(i, k)));
+      return { trunk: new TubeGeometry(curve, 14, 0.17, 9, false), top, scales };
     });
     return { frond, trunks };
   }, []);
@@ -1749,7 +1783,8 @@ function Palms({ a }: { a: Assets }) {
                 key={k}
                 geometry={parts.frond}
                 material={a.mats.frond}
-                rotation={[Math.sin(k * 3.3) * 0.18, i * 0.9 + (k / FRONDS) * Math.PI * 2, Math.sin(k * 1.9) * 0.2 - 0.05]}
+                rotation={frondRotation(i, k)}
+                scale={parts.trunks[i].scales[k]}
               />
             ))}
           </group>
