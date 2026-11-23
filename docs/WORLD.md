@@ -170,7 +170,7 @@ a door back to each, so it's the hub:
   generator drone and a faint turbine whine that only play in this mode),
   and `pool` (the Lido: underwater speakers, muffled to 1.25 kHz, into a
   bright 5.2 s wet-tile reverb with a fast flutter of early reflections,
-  over lapping water and drips, rendered once into looping buffers).
+  over lapping water, rendered once into a looping buffer).
   Reverbs are `Space`s passed to `hallImpulse`.
   Each mode also has a recorded **ambience bed** (`BEDS` in `musicStore.ts`,
   `public/sounds/<world>/ambience.mp3`, generated with Stable Audio 3),

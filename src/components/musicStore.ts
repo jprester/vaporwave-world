@@ -68,8 +68,7 @@ let autoStartArmed = false;
 // small band-limited speaker heard mostly as a long, dark wash off a steel
 // roof, over the generators: a low mains drone and a faint turbine whine.
 // In the Lido ("pool") it plays through underwater speakers: muffled, and
-// heard mostly as a long, bright wash off wet tile, over lapping water and
-// the odd drip.
+// heard mostly as a long, bright wash off wet tile, over lapping water.
 // If Web Audio is unavailable, volume falls back to the elements' own volume
 // and there are no effects.
 export type Acoustics =
@@ -233,10 +232,10 @@ function buildTurbineDrone(ctx: AudioContext, out: AudioNode) {
   lfo.start();
 }
 
-// The poolrooms' own sounds: water lapping at the tiles, slowly swelling
-// and settling, and drips falling into it now and then. Both are loops of
-// noise and short pings rendered once into buffers. Silent unless the Lido
-// is the current world.
+// The poolrooms' own sound: water lapping at the tiles, slowly swelling and
+// settling, a loop of filtered noise rendered once into a buffer. (It used to
+// have drips too, falling pings that the tiled reverb turned into a chirp;
+// they were removed.) Silent unless the Lido is the current world.
 function buildPoolWater(ctx: AudioContext, out: AudioNode) {
   const rate = ctx.sampleRate;
   const lapLen = Math.floor(rate * 4);
@@ -265,31 +264,6 @@ function buildPoolWater(ctx: AudioContext, out: AudioNode) {
   lapGain.connect(out);
   lapSrc.start();
   swell.start();
-
-  // Drips: a falling ping each, at uneven intervals over an 11 s loop.
-  const dripLen = Math.floor(rate * 11.3);
-  const dripBuf = ctx.createBuffer(1, dripLen, rate);
-  const d = dripBuf.getChannelData(0);
-  const times = [0.7, 2.9, 3.35, 5.8, 7.6, 9.1, 10.4];
-  for (const t0 of times) {
-    const start = Math.floor(t0 * rate);
-    const f0 = 1500 + Math.random() * 900;
-    let phase = 0;
-    for (let i = 0; i < rate * 0.09 && start + i < dripLen; i++) {
-      const t = i / rate;
-      const f = f0 * (1 - Math.min(0.55, t * 9));
-      phase += (2 * Math.PI * f) / rate;
-      d[start + i] += Math.sin(phase) * Math.exp(-t * 55) * (0.18 + Math.random() * 0.1);
-    }
-  }
-  const dripSrc = ctx.createBufferSource();
-  dripSrc.buffer = dripBuf;
-  dripSrc.loop = true;
-  const dripGain = ctx.createGain();
-  dripGain.gain.value = 0.35;
-  dripSrc.connect(dripGain);
-  dripGain.connect(out);
-  dripSrc.start();
 }
 
 // A synthetic impulse response for a big empty space: a few discrete early
