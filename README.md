@@ -11,7 +11,7 @@ A first-person **vaporwave 3D experience** — a liminal poolroom platform drift
 - **Floating poolroom** — a tiled platform with a recessed pool of reflective water
 - **Set dressing** — doric columns and a marble bust raised on a tall pedestal
 - **Diegetic music** — a boombox plays vaporwave/lo-fi tracks; volume fades with your distance to it, and controls appear when you walk close
-- **The door** — the freestanding door opens onto the cave: a closed-down hotel conference room where rows of empty chairs face a wall of CRTs tuned to *Plato TV*, a live broadcast of the island that cuts between shots of the sun, the statues, the pool and the door you came through, with captions, a ticker and the occasional stand-by card. The music follows you in, playing tinny out of the TVs over the room's hum and air handling
+- **The door** — the freestanding door opens onto the cave: a closed-down hotel conference room where rows of empty chairs face a wall of CRTs tuned to _Plato TV_, a live broadcast of the island that cuts between shots of the sun, the statues, the pool and the door you came through, with captions, a ticker and the occasional stand-by card. The music follows you in, playing tinny out of the TVs over the room's hum and air handling
 - **Further back** — the cave has more than one door. What's behind the second one is best found in person; the music follows you there too, in a room of its own. (Spoilers, and notes for contributors, are in [docs/WORLD.md](docs/WORLD.md).)
 - **A door that doesn't belong** — the island, the cave and the stockroom also have a glass door that looks like it came from somewhere else entirely. They all lead to the same place, and from there you can get anywhere, upstairs included. It loads only when you first need it
 - **The Sunset Motel** — a staff door in the cave's east wall opens onto a two-storey courtyard motel at permanent golden hour: a pool with a sun painted on the bottom, a diving board, one lit room, one room lit by a television, a maid's cart, a payphone, and a VACANCY sign that has been on for a while. It has its own short, dry courtyard acoustic
@@ -20,11 +20,11 @@ A first-person **vaporwave 3D experience** — a liminal poolroom platform drift
 - **First-person walk camera** — custom kinematic controller with acceleration, gravity, and jumping
 - **Vaporwave grade** — bloom, chromatic aberration, film noise, and vignette, per world (not every world gets it)
 
-|                               |                                 |
-| ----------------------------- | ------------------------------- |
-| ![Pool](screenshots/pool.png) | ![Ocean](screenshots/ocean.png) |
-| ![Neon](screenshots/neon.png) | ![Sunset Motel](screenshots/motel-fixed-hero4.png) |
-| ![The powerhouse](screenshots/powerhouse-hero.png) | ![The Lido](screenshots/lido-hero.png) |
+|                                                    |                                                    |
+| -------------------------------------------------- | -------------------------------------------------- |
+| ![Pool](screenshots/pool.png)                      | ![Ocean](screenshots/ocean.png)                    |
+| ![Neon](screenshots/neon.png)                      | ![Sunset Motel](screenshots/motel-fixed-hero4.png) |
+| ![The powerhouse](screenshots/powerhouse-hero.png) | ![The Lido](screenshots/lido-hero.png)             |
 
 ## Tech stack
 
@@ -50,20 +50,20 @@ Then open http://localhost:3000 in your browser. Click the canvas to capture the
 
 ## Controls
 
-| Key   | Action             |
-| ----- | ------------------ |
-| W / ↑ | Move forward       |
-| S / ↓ | Move backward      |
-| A / ← | Strafe left        |
-| D / → | Strafe right       |
-| Mouse | Look around        |
-| Space | Jump               |
-| Esc   | Release mouse      |
-| P     | Play / pause music |
-| E     | Next track         |
-| M     | Mute / unmute      |
+| Key           | Action                    |
+| ------------- | ------------------------- |
+| W / ↑         | Move forward              |
+| S / ↓         | Move backward             |
+| A / ←         | Strafe left               |
+| D / →         | Strafe right              |
+| Mouse         | Look around               |
+| Space         | Jump                      |
+| Esc           | Release mouse             |
+| P             | Play / pause music        |
+| E             | Next track                |
+| M             | Mute / unmute             |
 | Click / Enter | Open a door you're facing |
-| F     | Fullscreen         |
+| F             | Fullscreen                |
 
 ## Project structure
 
