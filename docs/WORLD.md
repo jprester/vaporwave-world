@@ -55,6 +55,16 @@ The worlds so far, roughly in order of depth:
    water, and bathers must be reflected at all times. *Plato's freed
    prisoner can't look at things yet, only at their reflections in water.
    Here is the water.*
+8. **The Agora Planetarium.** Behind what was a to-let unit on the mall's
+   upper gallery, next to the hotel: where the night is made. A violet
+   foyer with a ticket booth and a sample of night in a glass case, and
+   through a curtained passage a dome over rings of pink velvet
+   recliners round a star projector. The sky it shows is the one over
+   Plato's Cove at 18:47: the sunset held in the west, the stars already
+   out, the island's skyline round the horizon, and constellations drawn
+   from the island's inventory. The moon is on call elsewhere. *The cave
+   again, the right way up: an audience in the dark, looking at a
+   projected sky and taking it for the night.*
 
 The first three go further back, each less dressed up and more honest about
 the island being made. The mall goes the other way, out front, to where the
@@ -63,7 +73,9 @@ The motel is where the transaction is spent: the golden hour on loan, the
 room you sleep in after the island. The powerhouse is the deepest room so
 far, straight back behind the stockroom: the source of the light, and the
 meters that bill for it. The Lido goes sideways out of the motel, to the
-next step of the allegory after the fire: reflections. Nothing so far has
+next step of the allegory after the fire: reflections. The planetarium
+goes back out front, into the mall: the night the station doesn't
+supply is made there, by a projector, for an audience. Nothing so far has
 reached the real "outside". That's on purpose, see the open threads.
 
 ## Map
@@ -83,6 +95,10 @@ a door back to each, so it's the hub:
                └────────── the mall ─────────┘
                   (travel agency,  (hotel,      (service corridor,
                    concourse)       upper mall)  concourse, north end)
+                                      │
+                                 planetarium
+                              (unit U09, upper mall,
+                               next to the hotel)
 ```
 
 | World | Door | Leads to | Where |
@@ -103,6 +119,8 @@ a door back to each, so it's the hub:
 | mall | Plato's Cove Holidays | island | concourse, west side, unit G04 |
 | mall | Hotel & Conference Suites | cave | upper mall, east side, unit U08 |
 | mall | STAFF ONLY, service corridor | stockroom | concourse, north wall, under the EXIT sign |
+| mall | AGORA PLANETARIUM | planetarium | upper mall, east side, unit U09 |
+| planetarium | THE AGORA (mall entrance) | mall | foyer, south wall, centre |
 
 ## Tone rules
 
@@ -160,7 +178,7 @@ a door back to each, so it's the hub:
   world, the way a player does: stands in front, faces it, checks
   `nearDoor` on every frame, travels with no argument and checks where it
   lands. Rerun it whenever a door, a collider or an arrival moves.
-- **Audio:** `musicStore.ts` has seven acoustics: `open` (island), `tv`
+- **Audio:** `musicStore.ts` has eight acoustics: `open` (island), `tv`
   (cave, panned out of the video wall), `hall` (stockroom: PA horns into a
   synthetic 4 s concrete reverb), `mall` (muzak: summed to mono, small
   ceiling speakers, into a longer, brighter 5.6 s atrium reverb, over the
@@ -170,7 +188,10 @@ a door back to each, so it's the hub:
   generator drone and a faint turbine whine that only play in this mode),
   and `pool` (the Lido: underwater speakers, muffled to 1.25 kHz, into a
   bright 5.2 s wet-tile reverb with a fast flutter of early reflections,
-  over lapping water, rendered once into a looping buffer).
+  over lapping water, rendered once into a looping buffer), and `dome`
+  (the planetarium: full-range speakers behind the dome into a smooth
+  3.8 s reverb whose first reflection is the dome's focused echo, 76 ms
+  there and back from the wall to the middle, and again at 152 ms).
   Reverbs are `Space`s passed to `hallImpulse`.
   Each mode also has a recorded **ambience bed** (`BEDS` in `musicStore.ts`,
   `public/sounds/<world>/ambience.mp3`, generated with Stable Audio 3),
@@ -239,7 +260,7 @@ a door back to each, so it's the hub:
 - **Player:** radius 1.2, eye height 1.7. Keep walkways at least 2.6 wide.
   The door model is an arched double door, 1.9 m wide and 4 m tall.
 - **Debug:** `?qa=1` hides the UI and skips the compatibility gate;
-  `?world=cave|stockroom|mall|motel|powerhouse|lido` starts there. Hooks: `window.render_game_to_text`,
+  `?world=cave|stockroom|mall|motel|powerhouse|lido|planetarium` starts there. Hooks: `window.render_game_to_text`,
   `advanceTime`, `setCameraOrientation(yaw, pitch)`,
   `setPlayerPosition(x, z, y?)` (y is the floor to stand on), `travel(world?)`, `setFeedSegment(i)`,
   `qa_doors()` (the current world's doors) and `qa_renderInfo()` (draw
@@ -301,6 +322,12 @@ a door back to each, so it's the hub:
 - **Shared sign helpers don't shrink to fit.** A label longer than the
   ones a texture helper was written for runs off its canvas (the motel's
   POOL PLANT plaque lost its P). Measure and shrink, and look at it.
+- **Colliders grow square.** The controller grows each box by the
+  player's radius as a square, not a circle, so a box round something
+  round keeps the player out to its corners: the planetarium's projector
+  box first closed the walkway round it at the four diagonals, where it
+  met the seats' boxes. Keep boxes round round things small, and walk
+  (or sample) a ring right round anything circular.
 - **Look, don't trust.** Screenshot every area at eye level, upstairs, and
   looking up at corners, and run the flicker test on those views. Most of
   these pitfalls were invisible in the code and obvious in a screenshot.
@@ -805,3 +832,119 @@ motel → lido → motel.
 - Stock: suns 4, 2 out (the island's, and the Lido's, halved). Doors
   still 11 made, 4 out; the pool plant's door is the island model, like
   the motel's gate, and isn't counted.
+
+### Round 6: the Agora Planetarium
+
+**Added.** An eighth world, behind a new door in the mall, and the door.
+
+- **Unit U09.** One of the three to-let units on the upper gallery, next
+  to the hotel, is let at last: painted out in navy and stars, AGORA
+  PLANETARIUM on the fascia, the show's poster in a lightbox (NIGHT, NOW
+  SHOWING), the island's door in the middle with violet light under it,
+  and beside it THE AGORA PLANETARIUM, NOW SHOWING: NIGHT, CONTINUOUS
+  PERFORMANCES, LAST SHOW 18:47. The mall's directory lists it.
+- **The foyer.** Violet flock walls with small stars, a teal neon line
+  round the top, a ceiling of star downlights, and cinema carpet: black,
+  with neon squiggles, rings, triangles and sparks. The door back is the
+  mall's glass entrance (THE AGORA, with BACK IN 5 MINUTES on its card).
+  In the south-east corner, the pink ticket booth: TICKETS in teal neon,
+  BACK IN 5 MINUTES in the window, and the peg board (NOW SHOWING:
+  NIGHT; ADULTS 1 EVENING, CHILDREN ½ EVENING, SENIORS ANY EVENING,
+  RUNNING TIME UNTIL MORNING*, MOON SUBJECT TO AVAILABILITY; *MORNING NOT
+  INCLUDED). On the west side the poster, and a glass case on a pink
+  plinth holding a cube of night: NIGHT (SAMPLE), MADE ON THE PREMISES,
+  PLEASE DO NOT OPEN THE CASE: IT DOES NOT GO BACK IN. Either side of the
+  passage north: a brass plaque (THE AGORA PLANETARIUM, OPENED 21 JUNE
+  1987, NIGHT IS NOT SUPPLIED BY THE MAINS. IT IS MADE HERE, NIGHTLY) and
+  a sign (PLEASE ALLOW 5 MINUTES FOR YOUR EYES TO ADJUST). Over the
+  passage, THE DOME in pink neon, and velvet curtains tied back.
+- **The dome.** A round theatre 26 m across under a 13 m hemisphere.
+  Three rings of pink velvet recliners face the middle, with an aisle on
+  each axis and amber lamps along the aisles. Round the foot of the dome
+  runs the cove, a ledge with an LED strip that is pink in the west and
+  teal in the east, washing the bottom of the sky. EXIT, TO THE AGORA,
+  in green by the passage.
+- **The sky.** A shader: violet going navy at the zenith, two layers of
+  twinkling stars, a slowly drifting Milky Way in lilac and pink, and the
+  sunset held low in the west (W, SUNSET · HELD). Round the whole horizon
+  stands the island in silhouette: palms, columns in pairs, the Venus on
+  her plinth waving, Helios waist-deep, the door, the boombox, the sign
+  on its posts. Over it, in teal, the constellations, which are the
+  island's inventory: THE WAVER, THE BOOMBOX, HELIOS, THE DOOR, THE
+  COLUMNS, THE PALM, and a small ring low in the west, THE GOLDEN HOUR.
+  High in the north, a dashed circle where the moon goes: MOON, ON CALL,
+  SEE LIGHT & POWER.
+- **The projector.** In the middle, behind a brass rail: a dumbbell
+  projector on a pedestal, two star balls pierced with lenses and a cage
+  of planet lamps (one out), turning very slowly. Its plate: STAR
+  PROJECTOR, MODEL CAVE II, 1987, STARS: 9,000 (APPROX.), MOON: ON LOAN,
+  SEE LIGHT & POWER, SUN: NOT FITTED.
+- **The console.** Against the north wall at the head of the north
+  aisle: faders and lamps (STARS, MILKY WAY, FIGURES, COVE W, COVE E lit;
+  MOON, SUN, HOUSE down, SUN taped over: NO), a gooseneck lamp left on,
+  a mug, BACK IN 5 MINUTES, the operator's chair pushed in, and the cue
+  sheet on a clipboard (SHOW: NIGHT, RUNS CONTINUOUSLY, OPERATOR TO STAY
+  IN THE BOOTH AT ALL TIMES; cues 1–6: HOUSE LIGHTS DOWN, done; SUNSET,
+  COVE WEST, holding; STARS UP, done; CONSTELLATIONS, done; MOON, see L&P;
+  SUNRISE, not in show; in pencil: do not run cue 6).
+- **Somebody's ticket.** On a seat in row A, on the south-west side: a
+  pink stub, ADMIT ONE, NIGHT · 18:47, ROW A · ANY SEAT, Nº 000001.
+- **Look.** Dark and saturated: indigo and violet, a pink and orange
+  sunset band, teal lines, magenta velvet, neon carpet. The grade blooms
+  the stars and the cove and closes the corners like a cinema. The fade
+  in is night, with the held sunset at the edges.
+- **Sound.** An eighth acoustic, `dome`: the music full-range through
+  speakers behind the screen, into a smooth reverb with the echo a dome
+  focuses back on its middle, over a new recorded bed: the projector's
+  fans and a slow motor in a large, soft room.
+
+**Why this one.** It pulls on two threads at once. Round 4 left NIGHT
+NOT SUPPLIED on the powerhouse's canopy, NIGHT: SEE MOON on its tariff,
+and the moon a spare on a hook, on call to the Agora; round 2 left three
+empty units on the upper mall. The night the station won't supply is
+made in one of them, out front, by a projector, for an audience, which
+makes it the cave the right way up: seats in the dark facing a lit
+surface, and a show they take for the sky. The constellations being the
+island's own props is the series' joke (the reuse is the point) moved
+into the sky. After the cold, vast powerhouse and the bright, open,
+pastel Lido, this is dark, round, enclosed and saturated, with a soft,
+focused sound. And it is the most directly vaporwave room since the
+Lido, by design: purple night, a sunset band, palms, neon, velvet.
+
+**Plumbing changed.** A new lazy world (`notReady` / `markWorldReady`,
+mounted when its door is in reach) with an eighth acoustic (`dome`, and
+its bed), a door each way in `worldStore` and `levels.ts`, the
+planetarium's group in `IslandFeed`'s `others` (it doesn't watch Plato
+TV), and a `GRADE` and a fade colour. The mall gains a shop kind,
+`planetarium`, for U09 (`PlanetariumEntrance` in `Storefronts.tsx`, a
+hoarding texture in `mall/textures.ts`, the poster), and a fourth door
+in `MALL.DOORS`. The round wall's collider is a stack of strips filling
+in the rectangle from the outside, each reaching in to where the circle
+is narrowest across it (`domeWall` in `planetarium/constants.ts`). The
+dome is one shader over a 4096 × 1024 canvas chart, sampled with a
+seam-free gradient so the wrap at the south doesn't draw a line; the
+seats are five instanced meshes. About 85–110 draw calls and 31k
+triangles in the dome. New assets: the poster (52 KB WebP) and the bed
+(360 KB), 412 KB in all. The door test covers mall → planetarium →
+mall.
+
+**Open threads for future rounds.**
+
+- **Cue 6.** SUNRISE, NOT IN SHOW, and in pencil: do not run cue 6. The
+  console's SUN fader is taped over. Somebody thought about it. Running
+  it would be the first morning in the series; the bible's advice on
+  ways out stands.
+- **The moon on call.** Two places now point at the moon and neither has
+  it: the powerhouse's spare hangs on the crane, on call to the Agora,
+  and the planetarium's moon is "on loan, see Light & Power". The mall's
+  skylight shows one. Which is it, and who carries it between them?
+- **Ticket Nº 000001.** One stub, on one seat, for the first
+  performance, which is still running. The booth is back in five
+  minutes, like the agency, the clerk, the motel's lifeguard and the
+  console. Whoever it is, they have now been seen everywhere and never.
+- **The night sample.** It does not go back in. If the case were ever
+  opened, there would be a box of night 62 cm on a side loose somewhere
+  in the series, and only one world (the mall) where it would go
+  unnoticed.
+- The mall now has two units to let upstairs (U02, U06), one downstairs
+  (G06), and the Palm Court food hall still shuttered.

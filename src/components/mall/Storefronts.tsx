@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { Text, useGLTF } from "@react-three/drei";
+import { Text, useGLTF, useTexture } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import {
   AdditiveBlending,
@@ -12,6 +12,7 @@ import {
   MeshStandardMaterial,
   Object3D,
   PointLight,
+  SRGBColorSpace,
   type Texture,
 } from "three";
 import { Crt } from "../cave/CaveWorld";
@@ -35,6 +36,7 @@ import {
   makeFasciaTexture,
   makeIslandPosterTexture,
   makeNeonTexture,
+  makePlanetariumHoardingTexture,
   makeSaleTexture,
   makeShutterTexture,
   makeSignTexture,
@@ -122,6 +124,7 @@ export default function Storefronts({
           {s.kind === "agency" && <Agency shared={shared} />}
           {s.kind === "tv" && <TvWindow shared={shared} feed={feed} />}
           {s.kind === "hotel" && <HotelEntrance />}
+          {s.kind === "planetarium" && <PlanetariumEntrance />}
           {s.neon && s.neon !== "plato" && <ShopNeon kind={s.neon} active={active} />}
         </group>
       ))}
@@ -748,6 +751,67 @@ function HotelEntrance() {
         </mesh>
       ))}
       <pointLight position={[0, 3.4, 2.2]} color="#ffd29a" intensity={4} distance={9} decay={2} />
+    </>
+  );
+}
+
+// Unit U09, to let until lately: painted out in navy and stars, the show
+// poster in a lightbox, and a door (the island's door model, like the
+// hotel's) through to the planetarium. A violet light comes from under it.
+function PlanetariumEntrance() {
+  // Explicit size and transform, so the clone never inherits one from the
+  // cached original (see the bible's pitfalls).
+  const door = useFittedModel(MODEL.door, 3.75);
+  const object = useMemo(() => door.clone(), [door]);
+  const poster = useTexture("/textures/planetarium/poster.webp");
+  poster.colorSpace = SRGBColorSpace;
+  const m = useMaterials(
+    () => ({
+      // Lit a little from within, in its own colours, like a backlit
+      // hoarding; the gallery's light alone leaves navy black.
+      hoarding: (() => {
+        const map = makePlanetariumHoardingTexture();
+        return new MeshStandardMaterial({
+          map,
+          emissiveMap: map,
+          emissive: new Color("#ffffff"),
+          emissiveIntensity: 0.7,
+          roughness: 0.6,
+        });
+      })(),
+      frame: new MeshStandardMaterial({ color: "#2a2233", metalness: 0.6, roughness: 0.4 }),
+      gap: new MeshBasicMaterial({ color: new Color(1.6, 0.9, 2.6), toneMapped: false }),
+    }),
+    [],
+  );
+  const posterMat = useMemo(
+    () => new MeshBasicMaterial({ map: poster, color: new Color(1.05, 1.05, 1.05), toneMapped: false }),
+    [poster],
+  );
+  useEffect(() => () => posterMat.dispose(), [posterMat]);
+  const posterW = 1.0;
+  const posterH = posterW * (1344 / 768);
+  return (
+    <>
+      <mesh position={[0, OPENING_H / 2, 0]} material={m.hoarding}>
+        <planeGeometry args={[OPENING_W, OPENING_H]} />
+      </mesh>
+      {/* The model's middle is 0.3 m in front of its wall. */}
+      <group position={[0, 0, 0.3]}>
+        <primitive object={object} position={door.offset} scale={door.scale} />
+      </group>
+      <mesh position={[0, 0.012, 0.3 + 0.29]} rotation={[-Math.PI / 2, 0, 0]} material={m.gap}>
+        <planeGeometry args={[1.6, 0.03]} />
+      </mesh>
+      <group position={[-2.45, 1.95, 0]}>
+        <mesh position={[0, 0, 0.05]} material={m.frame}>
+          <boxGeometry args={[posterW + 0.1, posterH + 0.1, 0.1]} />
+        </mesh>
+        <mesh position={[0, 0, 0.101]} material={posterMat}>
+          <planeGeometry args={[posterW, posterH]} />
+        </mesh>
+      </group>
+      <pointLight position={[0, 3.2, 2.0]} color="#c9a0ff" intensity={1.5} distance={6} decay={2} />
     </>
   );
 }
