@@ -25,6 +25,9 @@ const GRADE: Partial<Record<WorldId, { bloom: number; radius: number; vignette: 
   powerhouse: { bloom: 0.85, radius: 0.6, vignette: 0.55 },
   // Bright tile and water: a soft, wide glow, the corners barely closed.
   lido: { bloom: 0.7, radius: 0.65, vignette: 0.3 },
+  // A dark dome full of points of light: let the stars and the cove glow,
+  // close the corners like a cinema.
+  planetarium: { bloom: 0.9, radius: 0.5, vignette: 0.55 },
 };
 
 export default function Effects({ world }: { world: WorldId }) {

@@ -267,6 +267,8 @@ const FADE_BACKGROUND: Record<WorldId, string> = {
   powerhouse: "radial-gradient(circle at 50% 55%, #5a2a10 0%, #1a1412 30%, #0b1114 70%)",
   // White tile and pool water, with the sunset at the edges.
   lido: "radial-gradient(circle at 50% 50%, #ffffff 0%, #d4f7f3 45%, #f6c3df 100%)",
+  // Night, with the held sunset low at the edges.
+  planetarium: "radial-gradient(circle at 50% 30%, #1a1050 0%, #0b0720 55%, #5a1a4a 100%)",
 };
 
 function TransitionOverlay({

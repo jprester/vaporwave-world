@@ -22,7 +22,7 @@ export const SHOP_DEPTH = 7;
 export const BAY = 8;
 export const BAY_ZS = [-20, -12, -4, 4, 12, 20];
 
-export type ShopKind = "grille" | "glass" | "vacant" | "agency" | "hotel" | "tv";
+export type ShopKind = "grille" | "glass" | "vacant" | "agency" | "hotel" | "tv" | "planetarium";
 
 export interface Shop {
   unit: string;
@@ -64,7 +64,7 @@ export const SHOPS: Shop[] = [
   // Upper gallery, east.
   { unit: "U07", storey: 1, side: 1, z: -20, name: "TELEVISION CITY", kind: "tv" },
   { unit: "U08", storey: 1, side: 1, z: -12, name: "HOTEL & CONFERENCE SUITES", kind: "hotel" },
-  { unit: "U09", storey: 1, side: 1, z: -4, name: "", kind: "vacant" },
+  { unit: "U09", storey: 1, side: 1, z: -4, name: "AGORA PLANETARIUM", kind: "planetarium" },
   { unit: "U10", storey: 1, side: 1, z: 4, name: "CHRONOS WATCHES", kind: "grille" },
   { unit: "U11", storey: 1, side: 1, z: 12, name: "ARGO LUGGAGE", kind: "grille" },
   { unit: "U12", storey: 1, side: 1, z: 20, name: "PALM COURT FOOD HALL", kind: "grille" },
@@ -80,15 +80,19 @@ export function storeyY(storey: 0 | 1) {
 
 // The doors out. The travel agency's shop door leads to the island; the
 // hotel entrance on the upper gallery, to the hotel's old conference room
-// (the cave); the service door at the north end, to the stockroom.
+// (the cave); the service door at the north end, to the stockroom; and the
+// planetarium's, beside the hotel's, to the planetarium.
 const AGENCY = shop("G04");
 const HOTEL = shop("U08");
+const PLANETARIUM = shop("U09");
 export const STAFF_DOOR_X = 9;
 export const DOORS: DoorSpot[] = [
   { to: "island", x: -HALF_W, z: AGENCY.z, y: 0, normal: [1, 0] },
   // (The door model stands 0.3 m out from its wall.)
   { to: "cave", x: HALF_W - 0.3, z: HOTEL.z, y: GALLERY_Y, normal: [-1, 0] },
   { to: "stockroom", x: STAFF_DOOR_X, z: -HALF_L + 0.3, y: 0, normal: [0, 1] },
+  // The planetarium's door, next to the hotel's, in what was a to-let unit.
+  { to: "planetarium", x: HALF_W - 0.3, z: PLANETARIUM.z, y: GALLERY_Y, normal: [-1, 0] },
 ];
 
 // Escalators: a pair side by side in the atrium, rising north to the

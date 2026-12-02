@@ -14,6 +14,7 @@ export const WORLD_IDS = [
   "motel",
   "powerhouse",
   "lido",
+  "planetarium",
 ] as const;
 export type WorldId = (typeof WORLD_IDS)[number];
 
@@ -32,10 +33,11 @@ const DOORS: Record<WorldId, WorldId[]> = {
   island: ["cave", "mall"],
   cave: ["island", "stockroom", "mall", "motel"],
   stockroom: ["cave", "mall", "powerhouse"],
-  mall: ["island", "cave", "stockroom"],
+  mall: ["island", "cave", "stockroom", "planetarium"],
   motel: ["cave", "lido"],
   powerhouse: ["stockroom"],
   lido: ["motel"],
+  planetarium: ["mall"],
 };
 
 // The world you'd have come from when starting somewhere via ?world=.
@@ -47,6 +49,7 @@ const DEFAULT_ORIGIN: Record<WorldId, WorldId | null> = {
   motel: "cave",
   powerhouse: "stockroom",
   lido: "motel",
+  planetarium: "mall",
 };
 
 // Worlds whose assets load lazily, the first time they're needed. The fade
@@ -56,6 +59,7 @@ const notReady = new Set<WorldId>([
   "motel",
   "powerhouse",
   "lido",
+  "planetarium",
 ]);
 const READY_POLL_MS = 100;
 

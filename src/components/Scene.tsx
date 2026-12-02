@@ -19,6 +19,7 @@ import {
   LIDO_LEVEL,
   MALL_LEVEL,
   MOTEL_LEVEL,
+  PLANETARIUM_LEVEL,
   POWERHOUSE_LEVEL,
   STOCKROOM_LEVEL,
   type Level,
@@ -48,6 +49,8 @@ const MotelWorld = lazy(() => import("./motel/MotelWorld"));
 const PowerhouseWorld = lazy(() => import("./powerhouse/PowerhouseWorld"));
 // And the Lido, behind the motel's pool plant.
 const LidoWorld = lazy(() => import("./lido/LidoWorld"));
+// And the planetarium, behind unit U09 on the mall's upper gallery.
+const PlanetariumWorld = lazy(() => import("./planetarium/PlanetariumWorld"));
 
 // All worlds stay mounted; only the current one is visible (and so drawn and
 // lit). Fog, the camera's near plane and the acoustics are per world: the
@@ -70,6 +73,8 @@ const FOG: Record<WorldId, Fog> = {
   powerhouse: new Fog(0x0c1316, 26, 105),
   // A pale, steamy haze: the far end of the pool goes pink-white.
   lido: new Fog(0xf1dcec, 30, 150),
+  // Violet dark, just enough to soften the far side of the dome's seats.
+  planetarium: new Fog(0x120a24, 18, 70),
 };
 const CAMERA_NEAR: Record<WorldId, number> = {
   island: 1,
@@ -79,6 +84,7 @@ const CAMERA_NEAR: Record<WorldId, number> = {
   motel: 0.05,
   powerhouse: 0.05,
   lido: 0.05,
+  planetarium: 0.05,
 };
 const LEVELS: Record<WorldId, Level> = {
   island: ISLAND_LEVEL,
@@ -88,6 +94,7 @@ const LEVELS: Record<WorldId, Level> = {
   motel: MOTEL_LEVEL,
   powerhouse: POWERHOUSE_LEVEL,
   lido: LIDO_LEVEL,
+  planetarium: PLANETARIUM_LEVEL,
 };
 // Island: straight from the boombox. Cave: out of the TVs. Stockroom: over
 // the warehouse PA, into a big reverberant hall. Mall: muzak from the
@@ -100,6 +107,7 @@ const ACOUSTICS: Record<WorldId, Acoustics> = {
   motel: "court",
   powerhouse: "plant",
   lido: "pool",
+  planetarium: "dome",
 };
 // Indoors the music's placement and falloff are handled by the Web Audio
 // graph (see musicStore), so the base level is simply full. (On the island,
@@ -128,6 +136,7 @@ export default function Scene() {
   const motelGroup = useRef<Group>(null);
   const powerhouseGroup = useRef<Group>(null);
   const lidoGroup = useRef<Group>(null);
+  const planetariumGroup = useRef<Group>(null);
   // Mount the mall once it's wanted: the player is at a door to it, on the
   // way there, or started there. It stays mounted after that.
   const [mallWanted, setMallWanted] = useState(false);
@@ -148,6 +157,12 @@ export default function Scene() {
   const wantLido =
     world === "lido" || destination === "lido" || nearDoor === "lido";
   if (wantLido && !lidoWanted) setLidoWanted(true);
+  const [planetariumWanted, setPlanetariumWanted] = useState(false);
+  const wantPlanetarium =
+    world === "planetarium" ||
+    destination === "planetarium" ||
+    nearDoor === "planetarium";
+  if (wantPlanetarium && !planetariumWanted) setPlanetariumWanted(true);
   const [feed, setFeed] = useState<FeedTextures | null>(null);
   const onFeedTextures = useCallback((t: FeedTextures) => setFeed(t), []);
 
@@ -256,6 +271,15 @@ export default function Scene() {
           </Suspense>
         )}
       </group>
+      <group ref={planetariumGroup} visible={world === "planetarium"}>
+        {planetariumWanted && (
+          <Suspense fallback={null}>
+            <PlanetariumWorld
+              active={world === "planetarium" && phase !== "out"}
+            />
+          </Suspense>
+        )}
+      </group>
       <IslandFeed
         enabled={WATCHES_TV.has(world) || WATCHES_TV.has(destination)}
         island={islandGroup}
@@ -266,6 +290,7 @@ export default function Scene() {
           motelGroup,
           powerhouseGroup,
           lidoGroup,
+          planetariumGroup,
         ]}
         islandFog={FOG.island}
         onTextures={onFeedTextures}

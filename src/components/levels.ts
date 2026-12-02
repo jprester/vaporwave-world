@@ -29,6 +29,7 @@ import * as MALL from "./mall/constants";
 import * as MOTEL from "./motel/constants";
 import * as POWER from "./powerhouse/constants";
 import * as LIDO from "./lido/constants";
+import * as DOME from "./planetarium/constants";
 import type { WorldId } from "./worldStore";
 
 // A level is everything the player controller needs to walk a world: the
@@ -319,6 +320,7 @@ export const MALL_LEVEL: Level = {
     island: inFrontOf(door(MALL_DOORS, "island"), 3.5),
     cave: inFrontOf(door(MALL_DOORS, "cave"), 3.5),
     stockroom: inFrontOf(door(MALL_DOORS, "stockroom"), 3.5),
+    planetarium: inFrontOf(door(MALL_DOORS, "planetarium"), 3.5),
   },
   doors: MALL_DOORS,
 };
@@ -385,4 +387,19 @@ export const LIDO_LEVEL: Level = {
     motel: inFrontOf(door(LIDO_DOORS, "motel"), 3.2),
   },
   doors: LIDO_DOORS,
+};
+
+// The planetarium: a foyer and a round dome, one floor. The round wall is
+// filled in with strips (see constants), the seats are low colliders.
+const PLANETARIUM_DOORS: DoorSpot[] = DOME.DOORS;
+
+export const PLANETARIUM_LEVEL: Level = {
+  floorY: 0,
+  bounds: DOME.BOUNDS,
+  colliders: [...DOME.COLLIDERS, ...PLANETARIUM_DOORS.map(doorFootprint)],
+  spawn: inFrontOf(door(PLANETARIUM_DOORS, "mall"), 3.2),
+  arrivals: {
+    mall: inFrontOf(door(PLANETARIUM_DOORS, "mall"), 3.2),
+  },
+  doors: PLANETARIUM_DOORS,
 };

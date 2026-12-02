@@ -228,6 +228,50 @@ export function makeVacantTexture(unit: string) {
   return colorTexture(c);
 }
 
+// The planetarium's frontage (the whole opening, 2:1): the to-let unit
+// painted out in navy with stars, the name and the show to the right of the
+// door. The left is left for the poster's lightbox, the middle for the door.
+export function makePlanetariumHoardingTexture() {
+  const [c, ctx] = canvas(1024, 512);
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, "#0c0a2a");
+  g.addColorStop(0.7, "#1d1046");
+  g.addColorStop(1, "#4a1a5a");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 1024, 512);
+  const r = rng(909);
+  for (let n = 0; n < 260; n++) {
+    ctx.fillStyle = `rgba(255,255,255,${0.35 + r() * 0.6})`;
+    const s = r() < 0.1 ? 3 : 1.6;
+    ctx.fillRect(r() * 1024, r() * 400, s, s);
+  }
+  // Right of the door: the name and the show.
+  const cx = 846;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#ff8fcf";
+  ctx.font = `600 30px ${SANS}`;
+  ctx.fillText("THE AGORA", cx, 150);
+  ctx.fillText("PLANETARIUM", cx, 186);
+  ctx.fillStyle = "#f3eaff";
+  ctx.font = `500 20px ${SANS}`;
+  ctx.fillText("NOW SHOWING", cx, 248);
+  ctx.font = `bold 56px ${SANS}`;
+  ctx.fillText("NIGHT", cx, 296);
+  ctx.font = `500 18px ${SANS}`;
+  ctx.fillStyle = "#a8f0e8";
+  ctx.fillText("CONTINUOUS PERFORMANCES", cx, 346);
+  ctx.fillText("LAST SHOW 18:47", cx, 372);
+  // A dome, drawn in teal, over the name.
+  ctx.strokeStyle = "#5ff3e6";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(cx, 112, 46, Math.PI, 0);
+  ctx.lineTo(cx - 46, 112);
+  ctx.stroke();
+  return colorTexture(c);
+}
+
 // A printed sign: dark text on a light panel, or the reverse.
 export function makeSignTexture(
   lines: string[],

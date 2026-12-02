@@ -69,6 +69,9 @@ let autoStartArmed = false;
 // roof, over the generators: a low mains drone and a faint turbine whine.
 // In the Lido ("pool") it plays through underwater speakers: muffled, and
 // heard mostly as a long, bright wash off wet tile, over lapping water.
+// In the planetarium ("dome") it comes from speakers behind the perforated
+// dome: full and soft, in a smooth reverb with the focused echo a dome
+// throws back at its centre, over the projector's fans.
 // If Web Audio is unavailable, volume falls back to the elements' own volume
 // and there are no effects.
 export type Acoustics =
@@ -78,7 +81,8 @@ export type Acoustics =
   | "mall"
   | "court"
   | "plant"
-  | "pool";
+  | "pool"
+  | "dome";
 const TV_LEVEL = 1.1;
 const PA_DRY_LEVEL = 0.35;
 const PA_WET_LEVEL = 1.25;
@@ -96,6 +100,9 @@ const PLANT_DRONE_LEVEL = 1;
 const POOL_DRY_LEVEL = 0.22;
 const POOL_WET_LEVEL = 1.05;
 const POOL_WATER_LEVEL = 1;
+// The dome: speakers behind the screen, half heard direct, half focused back.
+const DOME_DRY_LEVEL = 0.4;
+const DOME_WET_LEVEL = 0.85;
 const AMBIENCE_LEVEL: Record<Acoustics, number> = {
   open: 0,
   tv: 1,
@@ -104,6 +111,7 @@ const AMBIENCE_LEVEL: Record<Acoustics, number> = {
   court: 0.3,
   plant: 0.6,
   pool: 0.2,
+  dome: 0.25,
 };
 // Recorded beds: one looping ambience per space, generated with Stable Audio 3
 // (see ASSETS.md), layered over the synthesized room tone above. Each is
@@ -121,6 +129,7 @@ const BEDS: Record<Acoustics, { url: string; level: number }> = {
   court: { url: "/sounds/motel/ambience.mp3", level: 0.45 },
   plant: { url: "/sounds/powerhouse/ambience.mp3", level: 0.5 },
   pool: { url: "/sounds/lido/ambience.mp3", level: 0.3 },
+  dome: { url: "/sounds/planetarium/ambience.mp3", level: 0.4 },
 };
 const bedGains = new Map<Acoustics, GainNode>();
 const bedRequested = new Set<Acoustics>();
@@ -143,6 +152,8 @@ let plantDrone: GainNode | null = null;
 let poolDry: GainNode | null = null;
 let poolWet: GainNode | null = null;
 let poolWater: GainNode | null = null;
+let domeDry: GainNode | null = null;
+let domeWet: GainNode | null = null;
 let ambienceGain: GainNode | null = null;
 let master: GainNode | null = null;
 
@@ -332,6 +343,20 @@ const TILED_POOL: Space = {
     [47, 0.22],
     [71, 0.2],
     [104, 0.16],
+  ],
+};
+// A 13 m hemisphere over soft seats: a smooth, warm tail, and the echo a
+// dome focuses back on its middle (there and back from the wall, ~76 ms,
+// and once more).
+const DOME: Space = {
+  seconds: 3.8,
+  brightness: 0.7,
+  dulling: 0.6,
+  decay: 2.9,
+  reflections: [
+    [76, 0.55],
+    [152, 0.3],
+    [228, 0.14],
   ],
 };
 const ATRIUM: Space = {
@@ -528,6 +553,22 @@ function ensureGraph() {
     poolWater.connect(poolWaterSend).connect(tiles);
     buildPoolWater(ctx, poolWater);
 
+    // The planetarium: full-range speakers behind the dome, into the dome.
+    const domeHigh = ctx.createBiquadFilter();
+    domeHigh.type = "highpass";
+    domeHigh.frequency.value = 70;
+    const domeLow = ctx.createBiquadFilter();
+    domeLow.type = "lowpass";
+    domeLow.frequency.value = 6000;
+    domeLow.Q.value = 0.7;
+    const domeVerb = ctx.createConvolver();
+    domeVerb.buffer = hallImpulse(ctx, DOME);
+    domeDry = ctx.createGain();
+    domeWet = ctx.createGain();
+    musicGain.connect(domeHigh).connect(domeLow);
+    domeLow.connect(domeDry).connect(master);
+    domeLow.connect(domeVerb).connect(domeWet).connect(master);
+
     musicGain.connect(directGain).connect(master);
     musicGain
       .connect(tvHigh)
@@ -571,7 +612,9 @@ function applyAcoustics(immediate = false) {
     !plantDrone ||
     !poolDry ||
     !poolWet ||
-    !poolWater
+    !poolWater ||
+    !domeDry ||
+    !domeWet
   )
     return;
   const tv = acoustics === "tv";
@@ -580,6 +623,7 @@ function applyAcoustics(immediate = false) {
   const court = acoustics === "court";
   const plant = acoustics === "plant";
   const pool = acoustics === "pool";
+  const dome = acoustics === "dome";
   const targets: [AudioParam, number][] = [
     [directGain.gain, acoustics === "open" ? 1 : 0],
     [tvGain.gain, tv ? TV_LEVEL : 0],
@@ -595,6 +639,8 @@ function applyAcoustics(immediate = false) {
     [poolDry.gain, pool ? POOL_DRY_LEVEL : 0],
     [poolWet.gain, pool ? POOL_WET_LEVEL : 0],
     [poolWater.gain, pool ? POOL_WATER_LEVEL : 0],
+    [domeDry.gain, dome ? DOME_DRY_LEVEL : 0],
+    [domeWet.gain, dome ? DOME_WET_LEVEL : 0],
     [ambienceGain.gain, AMBIENCE_LEVEL[acoustics]],
   ];
   loadBed(acoustics);
