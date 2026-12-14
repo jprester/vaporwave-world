@@ -145,17 +145,22 @@ a door back to each, so it's the hub:
 
 - **Worlds** are `WorldId`s in `src/components/worldStore.ts`. Every world
   stays mounted in `Scene.tsx` once loaded; only the current one is visible
-  (hidden groups cost no draw calls). Fog, camera near plane, acoustics and
-  post-processing are per world (maps at the top of `Scene.tsx`, and
-  `Effects.tsx`).
+  (hidden groups cost no draw calls). World animations use `useWorldFrame`
+  (`WorldActive.tsx`) instead of R3F's `useFrame`, so hidden worlds skip
+  their per-frame work too; the player, Plato TV, doors and music keep
+  `useFrame`. Fog, camera near plane, acoustics and post-processing are per
+  world (maps at the top of `Scene.tsx`, and `Effects.tsx`).
 - **Lazy worlds.** A world can load on first need: mount it behind
   `Suspense` in `Scene.tsx` (every world except the island does this, once
   a door to it is in reach), list it in `notReady` in worldStore, and call
   `markWorldReady` when it commits. The door fade holds on its colour until
-  the destination is ready. Keep such a world's heavy imports (loaders,
-  libraries) inside its own chunk; a library imported through a module the
-  main bundle shares ends up in the main bundle. Its door into the other
-  worlds (like `MallDoor`) is in the main bundle, so keep that light.
+  the destination is ready; if the chunk or an asset fails, the world's
+  `WorldBoundary` calls `markWorldFailed` and the trip fades back with a
+  notice, and a trip that never becomes ready times out after 15 s. Keep
+  such a world's heavy imports (loaders, libraries) inside its own chunk; a
+  library imported through a module the main bundle shares ends up in the
+  main bundle. Its door into the other worlds (like `MallDoor`) is in the
+  main bundle, so keep that light.
 - **Storeys.** The player controller walks one base floor (`Level.floorY`)
   plus any `Level.floors`: flat patches and ramps (a ramp rises linearly
   along x or z). It stands on the highest surface under the player's

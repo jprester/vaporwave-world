@@ -50,6 +50,8 @@ npm run dev
 
 Then open http://localhost:3000 in your browser. Click the canvas to capture the mouse and look around.
 
+Lint, typecheck and build run in CI (`.github/workflows/ci.yml`); run them locally with `npm run lint`, `npm run typecheck` and `npm run build`.
+
 ## Controls
 
 | Key           | Action                    |

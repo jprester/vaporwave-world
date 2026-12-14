@@ -121,6 +121,7 @@ export default function UI() {
 
   return (
     <>
+      {world.loadError && <LoadErrorNotice />}
       <div
         style={{
           position: "absolute",
@@ -222,6 +223,31 @@ export default function UI() {
       <DoorPrompt visible={world.nearDoor !== null && world.phase === "idle"} />
       {transition}
     </>
+  );
+}
+
+function LoadErrorNotice() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      style={{
+        position: "fixed",
+        top: 24,
+        left: "50%",
+        transform: "translateX(-50%)",
+        zIndex: 850,
+        color: "white",
+        fontFamily: "monospace",
+        fontSize: 13,
+        background: "rgba(0, 0, 0, 0.7)",
+        border: "1px solid rgba(255, 92, 176, 0.55)",
+        padding: "10px 16px",
+        borderRadius: 6,
+        pointerEvents: "none",
+      }}>
+      That door didn't open. Please try again.
+    </div>
   );
 }
 

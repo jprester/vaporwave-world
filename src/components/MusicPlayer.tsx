@@ -48,7 +48,9 @@ function DistanceVolume({ active }: { active: boolean }) {
       const t =
         (dist - AUDIO_REF_DISTANCE) /
         (AUDIO_MAX_DISTANCE - AUDIO_REF_DISTANCE);
-      setDistanceVolume(1 - t);
+      // Square the falloff so it fades faster close to the boombox and trails
+      // gently into the distance.
+      setDistanceVolume((1 - t) ** 2);
     }
 
     if (dist <= INTERACT_DISTANCE) {

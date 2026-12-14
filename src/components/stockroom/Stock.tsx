@@ -78,15 +78,16 @@ export function Tag({
   rotation?: Vec3;
   size?: number;
 }) {
+  const key = lines.join("\n");
   const material = useMemo(
     () =>
       new MeshStandardMaterial({
-        map: makeTagTexture(lines),
+        // Keyed on the text: the lines are literals at every call site.
+        map: makeTagTexture(key.split("\n")),
         roughness: 0.85,
         side: DoubleSide,
       }),
-    // Keyed on the text: the lines are literals at every call site.
-    [lines.join("\n")],
+    [key],
   );
   useEffect(
     () => () => {

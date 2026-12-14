@@ -420,7 +420,11 @@ function loadBed(mode: Acoustics) {
       bedGains.set(mode, gain);
       applyAcoustics();
     })
-    .catch((err) => console.warn("Ambience bed failed to load:", err));
+    .catch((err) => {
+      // Allow the next entry into the space to try fetching it again.
+      bedRequested.delete(mode);
+      console.warn("Ambience bed failed to load:", err);
+    });
 }
 
 function ensureGraph() {
