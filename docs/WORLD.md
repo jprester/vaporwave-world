@@ -149,13 +149,13 @@ a door back to each, so it's the hub:
   post-processing are per world (maps at the top of `Scene.tsx`, and
   `Effects.tsx`).
 - **Lazy worlds.** A world can load on first need: mount it behind
-  `Suspense` in `Scene.tsx` (the mall mounts once a door to it is in
-  reach), list it in `notReady` in worldStore, and call `markWorldReady`
-  when it commits. The door fade holds on its colour until the destination
-  is ready. Keep such a world's heavy imports (loaders, libraries) inside
-  its own chunk; a library imported through a module the main bundle
-  shares ends up in the main bundle. Its door into the other worlds (like
-  `MallDoor`) is in the main bundle, so keep that light.
+  `Suspense` in `Scene.tsx` (every world except the island does this, once
+  a door to it is in reach), list it in `notReady` in worldStore, and call
+  `markWorldReady` when it commits. The door fade holds on its colour until
+  the destination is ready. Keep such a world's heavy imports (loaders,
+  libraries) inside its own chunk; a library imported through a module the
+  main bundle shares ends up in the main bundle. Its door into the other
+  worlds (like `MallDoor`) is in the main bundle, so keep that light.
 - **Storeys.** The player controller walks one base floor (`Level.floorY`)
   plus any `Level.floors`: flat patches and ramps (a ramp rises linearly
   along x or z). It stands on the highest surface under the player's
