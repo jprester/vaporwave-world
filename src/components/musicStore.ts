@@ -727,9 +727,13 @@ function notify() {
 
 function ensureAudio() {
   if (audioElements.length > 0) return;
-  audioElements = TRACKS.map((src) => {
-    const a = new Audio(src);
-    a.preload = "auto";
+  audioElements = TRACKS.map((src, i) => {
+    const a = new Audio();
+    // Fetch only the track that is about to play; the other five wait until
+    // they're switched to. All six together are about 30 MB. preload goes
+    // before src so the browser doesn't start fetching it on assignment.
+    a.preload = i === currentIndex ? "auto" : "none";
+    a.src = src;
     a.volume = 0;
     return a;
   });
@@ -788,6 +792,12 @@ export function play() {
     audioCtx.resume().catch(() => undefined);
   }
   const a = audioElements[currentIndex];
+  if (a.preload !== "auto") {
+    // A track that wasn't the current one when the elements were made: start
+    // fetching it now. load() resets the element, and play() starts it below.
+    a.preload = "auto";
+    a.load();
+  }
   if (!hasStarted) {
     a.currentTime = 0;
     startFadeIn();

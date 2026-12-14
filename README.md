@@ -21,12 +21,12 @@ A first-person **vaporwave 3D experience** — a liminal poolroom platform drift
 - **First-person walk camera** — custom kinematic controller with acceleration, gravity, and jumping
 - **Vaporwave grade** — bloom, chromatic aberration, film noise, and vignette, per world (not every world gets it)
 
-|                                                    |                                                    |
-| -------------------------------------------------- | -------------------------------------------------- |
-| ![Pool](screenshots/pool.png)                      | ![Ocean](screenshots/ocean.png)                    |
-| ![Neon](screenshots/neon.png)                      | ![Sunset Motel](screenshots/motel-fixed-hero4.png) |
-| ![The powerhouse](screenshots/powerhouse-hero.png) | ![The Lido](screenshots/lido-hero.png)             |
-| ![The planetarium](screenshots/planetarium-hero.png) |                                                  |
+|                                                      |                                             |
+| ---------------------------------------------------- | ------------------------------------------- |
+| ![Pool](docs/screenshots/pool.jpg)                   | ![Ocean](docs/screenshots/ocean.jpg)        |
+| ![Neon](docs/screenshots/neon.jpg)                   | ![Sunset Motel](docs/screenshots/motel.jpg) |
+| ![The powerhouse](docs/screenshots/powerhouse.jpg)   | ![The Lido](docs/screenshots/lido.jpg)      |
+| ![The planetarium](docs/screenshots/planetarium.jpg) |                                             |
 
 ## Tech stack
 
@@ -91,8 +91,10 @@ src/
     ├── island/           # Ocean, sky, platform + pool, sign, props
     ├── cave/             # Conference room, procedural carpet/wallpaper,
     │                     #   CRT video wall, chairs, EXIT sign, staff door
+    │                     #   (lazy-loaded; spoilers in docs/WORLD.md)
     ├── stockroom/        # The world behind the staff door: room shell,
     │                     #   stock, procedural textures, fitted model clones
+    │                     #   (lazy-loaded; spoilers in docs/WORLD.md)
     ├── mall/             # The glass doors and the world behind them (lazy-loaded;
     │                     #   spoilers in docs/WORLD.md)
     ├── motel/            # The Sunset Motel: courtyard, pool, rooms, gate

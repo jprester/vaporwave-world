@@ -16,6 +16,7 @@ import type { FeedTextures } from "../IslandFeed";
 import DoorTrigger from "../DoorTrigger";
 import MallDoor from "../mall/MallDoor";
 import { setListenerPose, setTvSource } from "../musicStore";
+import { markWorldReady } from "../worldStore";
 import {
   CRT_FEED,
   CRT_NO_SIGNAL,
@@ -70,6 +71,10 @@ interface Props {
 
 export default function CaveWorld({ active, feed }: Props) {
   const shared = useMemo(() => createSharedCrtUniforms(), []);
+
+  useEffect(() => {
+    markWorldReady("cave");
+  }, []);
 
   useEffect(() => {
     shared.uFeed.value = feed?.feed ?? null;

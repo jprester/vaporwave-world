@@ -28,5 +28,5 @@ dist-ssr
 .claude/settings.json
 .claude/settings.local.json
 
-# headless screenshot output (scripts/shot.mjs)
-screenshots
+# headless screenshot output (scripts/shot.mjs); docs/screenshots/ is tracked
+/screenshots

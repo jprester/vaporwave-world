@@ -138,7 +138,8 @@ scratch scripts in your scratchpad, not the repo.
   concept list, the map and the door table. If you hit a new kind of bug,
   add it to **Pitfalls**.
 - Update `README.md`'s world list. If you like a screenshot, save one to
-  `screenshots/` and use it in the README.
+  `docs/screenshots/` (tracked) and use it in the README; `screenshots/` is
+  scratch and gitignored, so images linked from there break on GitHub.
 - Commit on the branch with a descriptive message (and the attribution
   trailer from the system's instructions), then merge into `main` locally
   with `git merge --no-ff`, so the user can just `npm run dev`. Keep the

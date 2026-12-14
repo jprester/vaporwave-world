@@ -1,3 +1,9 @@
+> **Historical.** This is the log of the very first prototype session, when
+> the project was a Rapier physics poolroom. Most of what it describes was
+> replaced by the worlds documented in [README.md](README.md) and
+> [docs/WORLD.md](docs/WORLD.md); its notes about files and a running dev
+> server are no longer true. Kept for the original prompt and context.
+
 Original prompt: This project is a simple 3d game environment using three.js and rapier. I am thinking of doing some more experiments with it and trying to create more engaging virtual worlds. In this branch I would like to build a simple 3d environment inspired by the poolroom liminal aesthetics. I added a example demo from the three.js example website that looks quite close to that idea (https://threejs.org/examples/#games_fps). Could you implement this example in the current code and also develop a plan how to add more elements to make this environment more realistic?
 
 ## Progress

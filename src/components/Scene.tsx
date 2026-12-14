@@ -10,7 +10,6 @@ import {
 import { useThree } from "@react-three/fiber";
 import { Fog, Group, PerspectiveCamera } from "three";
 import Effects from "./Effects";
-import CaveWorld from "./cave/CaveWorld";
 import IslandFeed, { type FeedTextures } from "./IslandFeed";
 import IslandWorld from "./island/IslandWorld";
 import {
@@ -30,7 +29,6 @@ import {
   setNearBoombox,
   type Acoustics,
 } from "./musicStore";
-import StockroomWorld from "./stockroom/StockroomWorld";
 import { usePlayerController } from "./player/usePlayerController";
 import {
   getSnapshot,
@@ -40,6 +38,11 @@ import {
   type WorldId,
 } from "./worldStore";
 
+// Worlds other than the island load lazily, the first time a door to them is
+// in reach (see the *Wanted flags below). The cave and the stockroom are the
+// island's first doors; the rest hang off them or the mall.
+const CaveWorld = lazy(() => import("./cave/CaveWorld"));
+const StockroomWorld = lazy(() => import("./stockroom/StockroomWorld"));
 // The mall loads lazily, the first time a door to it is in reach (see
 // mallWanted below).
 const MallWorld = lazy(() => import("./mall/MallWorld"));
@@ -137,6 +140,19 @@ export default function Scene() {
   const powerhouseGroup = useRef<Group>(null);
   const lidoGroup = useRef<Group>(null);
   const planetariumGroup = useRef<Group>(null);
+  // Mount the cave and the stockroom once they're wanted: the player is at a
+  // door to them, on the way there, or started there. They stay mounted after
+  // that.
+  const [caveWanted, setCaveWanted] = useState(false);
+  const wantCave =
+    world === "cave" || destination === "cave" || nearDoor === "cave";
+  if (wantCave && !caveWanted) setCaveWanted(true);
+  const [stockroomWanted, setStockroomWanted] = useState(false);
+  const wantStockroom =
+    world === "stockroom" ||
+    destination === "stockroom" ||
+    nearDoor === "stockroom";
+  if (wantStockroom && !stockroomWanted) setStockroomWanted(true);
   // Mount the mall once it's wanted: the player is at a door to it, on the
   // way there, or started there. It stays mounted after that.
   const [mallWanted, setMallWanted] = useState(false);
@@ -232,13 +248,24 @@ export default function Scene() {
         <IslandWorld active={world === "island" && phase !== "out"} />
       </group>
       <group ref={caveGroup} visible={world === "cave"}>
-        <CaveWorld active={world === "cave" && phase !== "out"} feed={feed} />
+        {caveWanted && (
+          <Suspense fallback={null}>
+            <CaveWorld
+              active={world === "cave" && phase !== "out"}
+              feed={feed}
+            />
+          </Suspense>
+        )}
       </group>
       <group ref={stockroomGroup} visible={world === "stockroom"}>
-        <StockroomWorld
-          active={world === "stockroom" && phase !== "out"}
-          feed={feed}
-        />
+        {stockroomWanted && (
+          <Suspense fallback={null}>
+            <StockroomWorld
+              active={world === "stockroom" && phase !== "out"}
+              feed={feed}
+            />
+          </Suspense>
+        )}
       </group>
       <group ref={mallGroup} visible={world === "mall"}>
         {mallWanted && (
