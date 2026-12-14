@@ -14,6 +14,7 @@ import {
 import DoorTrigger from "../DoorTrigger";
 import MallDoor from "../mall/MallDoor";
 import type { FeedTextures } from "../IslandFeed";
+import { markWorldReady } from "../worldStore";
 import { Crt } from "../cave/CaveWorld";
 import {
   CRT_FEED,
@@ -76,6 +77,10 @@ interface Props {
 }
 
 export default function StockroomWorld({ active, feed }: Props) {
+  useEffect(() => {
+    markWorldReady("stockroom");
+  }, []);
+
   return (
     <group name="stockroom-world">
       <ambientLight intensity={0.22} color="#a9a6cf" />

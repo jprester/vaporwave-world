@@ -55,6 +55,8 @@ const DEFAULT_ORIGIN: Record<WorldId, WorldId | null> = {
 // Worlds whose assets load lazily, the first time they're needed. The fade
 // holds on its color until the destination reports it's ready.
 const notReady = new Set<WorldId>([
+  "cave",
+  "stockroom",
   "mall",
   "motel",
   "powerhouse",
