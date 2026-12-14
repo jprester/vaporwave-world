@@ -134,12 +134,12 @@ npm run dev                                            # serves :3000
 npm run shot -- --out screenshots/sun.png --pitch 0.05 # capture a frame
 ```
 
-Appending `?qa=1` to the URL hides the Leva panel and HUD for clean captures, and `?world=cave`, `?world=stockroom`, `?world=mall`, `?world=motel`, `?world=powerhouse`, `?world=lido` or `?world=planetarium` starts in that world. In QA mode, `window.travel("cave")` (and so on) goes through a door from the console. See `scripts/shot.mjs` for all flags (`--yaw`, `--pitch`, `--x`/`--z`, `--frames`, etc.). If Playwright's bundled browser isn't installed, point `CHROMIUM_PATH` at a Chromium binary.
+Appending `?qa=1` to the URL hides the Leva panel and HUD for clean captures, and `?world=cave`, `?world=stockroom`, `?world=mall`, `?world=motel`, `?world=powerhouse`, `?world=lido` or `?world=planetarium` starts in that world. In QA mode, `window.travel("cave")` (and so on) goes through a door from the console. See `scripts/shot.mjs` for all flags (`--yaw`, `--pitch`, `--x`/`--z`, `--frames`, etc.). The QA scripts drive the Google Chrome installed on the machine with the real GPU by default; set `BROWSER_CHANNEL=chromium` (after `npx playwright install chromium`), `CHROMIUM_PATH` for an explicit browser binary, or `SOFTWARE_GL=1` (or `--swiftshader`) to fall back to SwiftShader on machines without a GPU.
 
 To check that every door works the way a player uses it (stand at it, look at it, open it, arrive in front of the right door on the other side), run the door test against the dev server:
 
 ```bash
-CHROMIUM_PATH=/path/to/chrome node scripts/door-test.mjs
+node scripts/door-test.mjs
 ```
 
 Surfaces that shimmer or fight for depth are hard to catch in a still. The flicker detector takes a few frames while nudging the camera by 2 mm, freezes the water/palms/neon and disables post-processing, then diffs them. Static geometry cancels out; z-fighting and texture crawl show up as a red cluster in a heatmap, while normal parallax only leaves thin edge outlines.

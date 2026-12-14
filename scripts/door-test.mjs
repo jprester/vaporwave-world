@@ -17,12 +17,15 @@
 //
 // Usage:
 //   npm run dev
-//   CHROMIUM_PATH=/opt/pw-browsers/chromium-*/chrome-linux/chrome \
-//     node scripts/door-test.mjs [--url http://localhost:3000] [--only mall]
+//   node scripts/door-test.mjs [--url http://localhost:3000] [--only mall]
+//
+// The browser is the installed Chrome with the real GPU (see
+// scripts/browser.mjs). In CI, or on a machine without Chrome, run it with
+// SOFTWARE_GL=1 to fall back to SwiftShader.
 //
 // Exits non-zero if any check fails.
 
-import { chromium } from "playwright";
+import { launchBrowser } from "./browser.mjs";
 
 function arg(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);
@@ -35,16 +38,7 @@ const STAND_OUT = 2.6; // metres in front of the door face
 const FRAMES = 6; // frames to watch nearDoor for
 const EYE_HEIGHT = 1.7;
 
-const browser = await chromium.launch({
-  headless: true,
-  executablePath: process.env.CHROMIUM_PATH || undefined,
-  args: [
-    "--use-gl=angle",
-    "--use-angle=swiftshader",
-    "--enable-unsafe-swiftshader",
-    "--ignore-gpu-blocklist",
-  ],
-});
+const browser = await launchBrowser();
 
 let failures = 0;
 let checks = 0;

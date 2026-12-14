@@ -96,9 +96,10 @@ props hanging in the air.
 ## 4. Verify (don't skip any of this)
 
 Start the dev server in the background (`npm run dev`, port 3000) and note
-its PID so you can kill it by PID at the end. Playwright's bundled Chromium
-works on this machine without `CHROMIUM_PATH`. Put screenshots and scratch
-scripts in your scratchpad, not the repo.
+its PID so you can kill it by PID at the end. The QA scripts launch the
+installed Chrome with the real GPU by default (see `scripts/browser.mjs`);
+pass `SOFTWARE_GL=1` only when no GPU is available. Put screenshots and
+scratch scripts in your scratchpad, not the repo.
 
 1. `npm run build` passes.
 2. `node scripts/door-test.mjs --only <world>`, plus `--only` each world
@@ -114,7 +115,7 @@ scripts in your scratchpad, not the repo.
    while pumping `advanceTime()` and read the player position back. Walk
    every stair and ramp up and along, walk into the underside of every
    raised thing from the ground, and walk the length of every walkway.
-   SwiftShader is slow, so hold keys long enough (several seconds).
+   Hold keys long enough (several seconds; longer with `SOFTWARE_GL=1`).
 5. **Flicker.** `node scripts/qa-flicker.mjs --world <world> --x .. --z ..
    --yaw .. --pitch ..` on the busiest views, especially facades, corners
    and layered surfaces. A solid cluster in the heatmap is z-fighting; fix

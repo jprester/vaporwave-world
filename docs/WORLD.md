@@ -173,9 +173,9 @@ a door back to each, so it's the hub:
   origin world, so you arrive in front of the door you came through
   (`inFrontOf` derives an arrival from a door, upstairs or down). The fade
   color per destination is `FADE_BACKGROUND` in `UI.tsx`.
-- **Door test.** `node scripts/door-test.mjs` (with the dev server running
-  and `CHROMIUM_PATH` set) walks every door, after every route into its
-  world, the way a player does: stands in front, faces it, checks
+- **Door test.** `node scripts/door-test.mjs` (with the dev server running)
+  walks every door, after every route into its world, the way a player does:
+  stands in front, faces it, checks
   `nearDoor` on every frame, travels with no argument and checks where it
   lands. Rerun it whenever a door, a collider or an arrival moves.
 - **Audio:** `musicStore.ts` has eight acoustics: `open` (island), `tv`
@@ -268,13 +268,15 @@ a door back to each, so it's the hub:
   camera with the hooks; the keyboard still works in QA mode, so a
   Playwright script can walk by holding keys while pumping `advanceTime()`.
 - **Screenshots:** `npm run dev`, then
-  `CHROMIUM_PATH=/opt/pw-browsers/chromium-*/chrome-linux/chrome node
-  scripts/shot.mjs --url "http://localhost:3000/?qa=1&world=..." --out x.png
-  --x .. --z .. --yaw .. --pitch 0.08`. Yaw 0 looks toward -z, and +yaw turns
-  left. SwiftShader can render black frames at pitch near 0, so use 0.05 or
-  more. When killing the dev server, don't use a `pkill` pattern that also
-  matches your own shell command (`[v]ite`-style tricks don't help when the
-  pattern text is in your own command line); kill it by PID.
+  `node scripts/shot.mjs --url "http://localhost:3000/?qa=1&world=..." --out
+  x.png --x .. --z .. --yaw .. --pitch 0.08`. Yaw 0 looks toward -z, and +yaw
+  turns left. The QA scripts launch the installed Chrome with the real GPU
+  (`scripts/browser.mjs`); in CI or without Chrome, `SOFTWARE_GL=1` (or
+  `--swiftshader`) falls back to SwiftShader, which can render black frames at
+  pitch near 0, so keep 0.05 or more. When killing the dev server, don't use a
+  `pkill` pattern that also matches your own shell command (`[v]ite`-style
+  tricks don't help when the pattern text is in your own command line); kill
+  it by PID.
 - **Flicker test:** `npm run flicker -- --preset stair` (or `--all`) loads a
   viewpoint, captures a few frames while nudging the camera by 2 mm, and diffs
   them with post-processing off (`?nopost=1`) and water/palms/neon frozen
