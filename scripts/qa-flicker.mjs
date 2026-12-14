@@ -11,6 +11,9 @@
 //   node scripts/qa-flicker.mjs --all
 //   node scripts/qa-flicker.mjs --x 16 --z -8 --yaw -1.15 --pitch 0.12
 //
+// The browser is the installed Chrome with the real GPU (see
+// scripts/browser.mjs); pass --swiftshader or SOFTWARE_GL=1 for software WebGL.
+//
 // Flags:
 //   --url <url>        default http://localhost:3000/?qa=1
 //   --world <id>       appended to the URL (e.g. motel); presets default to motel
@@ -30,7 +33,7 @@
 // quick glance tells you whether the diff is a broad animated surface (water,
 // neon) or a tight geometric seam.
 
-import { chromium } from "playwright";
+import { launchBrowser } from "./browser.mjs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -108,16 +111,7 @@ function urlForWorld() {
   return u.toString();
 }
 
-const browser = await chromium.launch({
-  headless: true,
-  executablePath: process.env.CHROMIUM_PATH || undefined,
-  args: [
-    "--use-gl=angle",
-    "--use-angle=swiftshader",
-    "--enable-unsafe-swiftshader",
-    "--ignore-gpu-blocklist",
-  ],
-});
+const browser = await launchBrowser();
 
 const page = await browser.newPage({
   viewport: { width, height },

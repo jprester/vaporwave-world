@@ -1,15 +1,16 @@
 // Headless screenshot tool for the R3F scene.
 //
-// Loads the running dev server in headless Chromium (WebGL via SwiftShader),
+// Loads the running dev server in headless Chrome with the real GPU (see
+// scripts/browser.mjs; pass --swiftshader or SOFTWARE_GL=1 for software WebGL),
 // optionally aims the camera, advances a few frames so animated shaders settle,
 // then writes a PNG. Pairs with the in-app debug hooks: window.advanceTime,
 // window.setCameraOrientation, window.render_game_to_text (see Scene.tsx).
 //
-// Note: SwiftShader (software WebGL) has a quirk where the downscaled
+// Note: the SwiftShader fallback (software WebGL) has a quirk where the downscaled
 // roughness map combined with the Bloom effect renders an all-black frame
 // when the camera looks level or slightly down (pitch <= ~0.03 rad). Keep
-// `--pitch 0.05` (the default README command) or higher, or run with a real
-// GPU, to capture visible frames.
+// `--pitch 0.05` (the default README command) or higher when using the
+// fallback; with the real GPU this does not apply.
 //
 // Usage:
 //   npm run dev                      # in one terminal (serves :3000)
@@ -26,7 +27,7 @@
 //   --frames <n>     advanceTime() calls before capture, default 12
 //   --wait <ms>      extra settle time for async asset loads, default 1500
 
-import { chromium } from "playwright";
+import { launchBrowser } from "./browser.mjs";
 import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 
@@ -46,17 +47,7 @@ const height = Number(arg("height", "720"));
 const frames = Number(arg("frames", "12"));
 const settle = Number(arg("wait", "1500"));
 
-const browser = await chromium.launch({
-  headless: true,
-  // Optional override when Playwright's bundled browser isn't installed.
-  executablePath: process.env.CHROMIUM_PATH || undefined,
-  args: [
-    "--use-gl=angle",
-    "--use-angle=swiftshader",
-    "--enable-unsafe-swiftshader",
-    "--ignore-gpu-blocklist",
-  ],
-});
+const browser = await launchBrowser();
 
 const page = await browser.newPage({
   viewport: { width, height },
