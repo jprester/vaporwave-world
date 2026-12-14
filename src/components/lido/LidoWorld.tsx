@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
-import { useFrame, useLoader, useThree } from "@react-three/fiber";
+import { useLoader, useThree } from "@react-three/fiber";
+import { useWorldFrame } from "../WorldActive";
 import {
   AdditiveBlending,
   BoxGeometry,
@@ -499,7 +500,7 @@ function useAssets() {
     [assets],
   );
 
-  useFrame((_, delta) => {
+  useWorldFrame((_, delta) => {
     if (FREEZE) return;
     assets.wade.uniforms.uTime.value += delta;
     assets.caustics.uniforms.uTime.value += delta;
@@ -894,7 +895,7 @@ function Pool({ a }: { a: Assets }) {
     },
     [water],
   );
-  useFrame((_, delta) => {
+  useWorldFrame((_, delta) => {
     if (FREEZE) return;
     water.w.material.uniforms.time.value += delta * 0.25;
   });
@@ -995,7 +996,7 @@ function Floats({ a }: { a: Assets }) {
     [],
   );
   useEffect(() => () => neck.dispose(), [neck]);
-  useFrame((state) => {
+  useWorldFrame((state) => {
     const t = FREEZE ? 0 : state.clock.getElapsedTime();
     if (flamingo.current) {
       flamingo.current.position.set(
@@ -1366,7 +1367,7 @@ function EastWing({ a }: { a: Assets }) {
   );
   // The mirror only renders its reflection when you could be looking into
   // it from the wing; from the hall a plain silvered panel stands in.
-  useFrame(() => {
+  useWorldFrame(() => {
     const near = camera.position.x > C.HALL_IN - 1.5;
     mirror.visible = near;
     if (dim.current) dim.current.visible = !near;
@@ -1435,7 +1436,7 @@ function EastWing({ a }: { a: Assets }) {
 function WestWing({ a }: { a: Assets }) {
   const drip = useRef<Mesh>(null);
   const curtains = [a.mats.pinkPlastic, a.mats.aquaPlastic, a.mats.lilacPlastic];
-  useFrame((state) => {
+  useWorldFrame((state) => {
     if (!drip.current) return;
     const t = FREEZE ? 0.3 : (state.clock.getElapsedTime() % 2.6) / 0.62;
     // Hangs, falls, gone; again.
@@ -1793,4 +1794,3 @@ function Palms({ a }: { a: Assets }) {
     </group>
   );
 }
-

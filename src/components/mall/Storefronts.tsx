@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Text, useGLTF, useTexture } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
+import { useWorldFrame } from "../WorldActive";
 import {
   AdditiveBlending,
   BackSide,
@@ -419,7 +419,7 @@ function NeonSign({ spec, active }: { spec: NeonSpec; active: boolean }) {
   );
   const light = useRef<PointLight>(null);
   const base = useMemo(() => m.tube.color.clone(), [m]);
-  useFrame(({ clock }) => {
+  useWorldFrame(({ clock }) => {
     if (!spec.flicker || !active) return;
     // Mostly on; now and then it stutters for a moment.
     const t = clock.getElapsedTime();
@@ -552,7 +552,7 @@ function TvWindow({ shared, feed }: { shared: Shared; feed: FeedTextures | null 
     uniforms.uOverlay.value = feed?.overlay ?? null;
     uniforms.uHasFeed.value = feed ? 1 : 0;
   }, [feed, uniforms]);
-  useFrame((state) => {
+  useWorldFrame((state) => {
     uniforms.uTime.value = state.clock.getElapsedTime();
   });
   const m = useMaterials(

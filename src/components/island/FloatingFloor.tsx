@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
-import { useFrame, useLoader } from "@react-three/fiber";
+import { useLoader } from "@react-three/fiber";
+import { useWorldFrame } from "../WorldActive";
 import {
   MeshPhysicalMaterial,
   PlaneGeometry,
@@ -79,7 +80,7 @@ export default function FloatingFloor({ sunDirection }: { sunDirection: Vector3 
     }
   }, [poolWater, sunDirection]);
 
-  useFrame((_, delta) => {
+  useWorldFrame((_, delta) => {
     if (poolWaterRef.current) {
       poolWaterRef.current.material.uniforms.time.value += delta * 0.15;
     }

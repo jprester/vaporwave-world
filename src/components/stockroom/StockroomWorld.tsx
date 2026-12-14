@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useGLTF } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
+import { useWorldFrame } from "../WorldActive";
 import { MODEL, useFittedModel } from "./models";
 import {
   CanvasTexture,
@@ -484,7 +484,7 @@ function Door11() {
     },
     [spill, gap],
   );
-  useFrame((state) => {
+  useWorldFrame((state) => {
     if (!spillRef.current) return;
     const t = state.clock.getElapsedTime();
     spillRef.current.intensity =
@@ -558,7 +558,7 @@ function Desk({ feed }: { feed: FeedTextures | null }) {
     shared.uOverlay.value = feed?.overlay ?? null;
     shared.uHasFeed.value = feed ? 1 : 0;
   }, [feed, shared]);
-  useFrame((state) => {
+  useWorldFrame((state) => {
     shared.uTime.value = state.clock.getElapsedTime();
   });
 

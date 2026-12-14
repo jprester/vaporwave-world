@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useGLTF } from "@react-three/drei";
-import { useFrame, useThree } from "@react-three/fiber";
+import { useThree } from "@react-three/fiber";
+import { useWorldFrame } from "../WorldActive";
 import {
   CanvasTexture,
   Color,
@@ -82,7 +83,7 @@ export default function CaveWorld({ active, feed }: Props) {
     shared.uHasFeed.value = feed ? 1 : 0;
   }, [feed, shared]);
 
-  useFrame((state) => {
+  useWorldFrame((state) => {
     shared.uTime.value = state.clock.getElapsedTime();
   });
 
@@ -149,7 +150,7 @@ function TvSpeaker({ active }: { active: boolean }) {
     setTvSource(0, STAND_H + (WALL_ROWS * CRT_H) / 2, STAND_Z);
   }, []);
 
-  useFrame(() => {
+  useWorldFrame(() => {
     if (!active) return;
     camera.getWorldDirection(forward);
     const p = camera.position;
@@ -271,7 +272,7 @@ function CeilingLights() {
     [panelMaterial, deadMaterial, flickerMaterial],
   );
 
-  useFrame(() => {
+  useWorldFrame(() => {
     // Mostly on, with short irregular dropouts.
     if (Math.random() < (flickerOn.current ? 0.02 : 0.25)) {
       flickerOn.current = flickerOn.current ? 0 : 1;
@@ -403,7 +404,7 @@ function VideoWall({ shared }: { shared: SharedCrtUniforms }) {
   );
   useEffect(() => () => standMaterial.dispose(), [standMaterial]);
 
-  useFrame((state) => {
+  useWorldFrame((state) => {
     // The screens' spill on the carpet and chairs, breathing slightly.
     if (glow.current) {
       const t = state.clock.getElapsedTime();

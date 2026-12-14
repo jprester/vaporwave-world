@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
-import { useFrame, useLoader } from "@react-three/fiber";
+import { useLoader } from "@react-three/fiber";
+import { useWorldFrame } from "../WorldActive";
 import {
   BackSide,
   MathUtils,
@@ -104,7 +105,7 @@ export default function IslandWorld({ active }: { active: boolean }) {
     skyMaterial.uniforms.uSunDir.value.copy(sunDirection);
   }, [skyMaterial, sunDirection, water]);
 
-  useFrame((state, delta) => {
+  useWorldFrame((state, delta) => {
     const waterObject = waterRef.current;
     if (waterObject) {
       waterObject.material.uniforms.time.value += delta;

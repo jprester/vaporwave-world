@@ -64,6 +64,17 @@ const notReady = new Set<WorldId>([
   "planetarium",
 ]);
 const READY_POLL_MS = 100;
+// How long a fade may wait for a lazy world before the trip is abandoned. A
+// world whose chunk failed to load never reports ready.
+const LOAD_TIMEOUT_MS = 15000;
+// How long the "that door didn't open" notice stays up.
+const LOAD_ERROR_MS = 6000;
+
+// Worlds whose chunk or an asset inside them failed to load. The import()
+// promise is rejected for good, so they aren't tried again until a reload.
+const failedWorlds = new Set<WorldId>();
+let tripId = 0;
+let loadErrorTimer = 0;
 
 export function markWorldReady(world: WorldId) {
   notReady.delete(world);
@@ -71,6 +82,14 @@ export function markWorldReady(world: WorldId) {
 
 export function isWorldReady(world: WorldId) {
   return !notReady.has(world);
+}
+
+// Called by a world's error boundary when its chunk or an asset in it fails.
+export function markWorldFailed(world: WorldId) {
+  failedWorlds.add(world);
+  if (snapshot.phase === "out" && snapshot.destination === world) {
+    abortTrip(snapshot.world, world);
+  }
 }
 
 interface Snapshot {
@@ -88,6 +107,8 @@ interface Snapshot {
   // island's and the stockroom's both go to the cave), so a trigger may only
   // clear the state it set itself.
   nearDoorOwner: string | null;
+  // A world that just failed to load, while its notice is on screen.
+  loadError: WorldId | null;
 }
 
 const start = initialWorld();
@@ -98,6 +119,7 @@ let snapshot: Snapshot = {
   cameFrom: DEFAULT_ORIGIN[start],
   nearDoor: null,
   nearDoorOwner: null,
+  loadError: null,
 };
 
 const listeners = new Set<() => void>();
@@ -105,6 +127,24 @@ const listeners = new Set<() => void>();
 function update(patch: Partial<Snapshot>) {
   snapshot = { ...snapshot, ...patch };
   listeners.forEach((l) => l());
+}
+
+function showLoadError(world: WorldId) {
+  update({ loadError: world });
+  window.clearTimeout(loadErrorTimer);
+  loadErrorTimer = window.setTimeout(() => {
+    if (snapshot.loadError === world) update({ loadError: null });
+  }, LOAD_ERROR_MS);
+}
+
+// Give up on a trip that never became ready: fade back to `from` and say so.
+function abortTrip(from: WorldId, failed: WorldId) {
+  tripId++;
+  update({ phase: "in", destination: from });
+  showLoadError(failed);
+  window.setTimeout(() => {
+    if (snapshot.phase === "in") update({ phase: "idle" });
+  }, FADE_IN_MS);
 }
 
 // ?world=cave, ?world=stockroom or ?world=mall starts there (screenshots and debugging).
@@ -123,14 +163,33 @@ export function travel(to?: WorldId) {
   const from = snapshot.world;
   const destination = to ?? snapshot.nearDoor ?? DOORS[from][0];
   if (destination === from || !DOORS[from].includes(destination)) return;
-  update({ phase: "out", destination, nearDoor: null, nearDoorOwner: null });
+  if (failedWorlds.has(destination)) {
+    showLoadError(destination);
+    return;
+  }
+  const token = ++tripId;
+  update({
+    phase: "out",
+    destination,
+    nearDoor: null,
+    nearDoorOwner: null,
+    loadError: null,
+  });
+  const started = Date.now();
   const arrive = () => {
+    if (token !== tripId) return;
     if (!isWorldReady(destination)) {
+      if (Date.now() - started >= LOAD_TIMEOUT_MS) {
+        abortTrip(from, destination);
+        return;
+      }
       window.setTimeout(arrive, READY_POLL_MS);
       return;
     }
     update({ world: destination, phase: "in", cameFrom: from });
-    window.setTimeout(() => update({ phase: "idle" }), FADE_IN_MS);
+    window.setTimeout(() => {
+      if (token === tripId) update({ phase: "idle" });
+    }, FADE_IN_MS);
   };
   window.setTimeout(arrive, FADE_OUT_MS);
 }

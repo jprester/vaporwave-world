@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import type { RefObject } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
+import { useThree } from "@react-three/fiber";
+import { useWorldFrame } from "../WorldActive";
 import {
   HalfFloatType,
   LinearFilter,
@@ -66,7 +67,7 @@ export function useFloorReflection(
     [],
   );
 
-  useFrame(() => {
+  useWorldFrame(() => {
     const mesh = floor.current;
     if (!active || !mesh) return;
     const { virtualCamera: vc, normal } = s;
