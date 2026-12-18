@@ -150,6 +150,15 @@ a door back to each, so it's the hub:
   their per-frame work too; the player, Plato TV, doors and music keep
   `useFrame`. Fog, camera near plane, acoustics and post-processing are per
   world (maps at the top of `Scene.tsx`, and `Effects.tsx`).
+
+  **Memory ceiling.** Hidden worlds cost no draw calls and no per-frame CPU,
+  but their geometries and textures stay in GPU memory. A player who visits
+  all eight worlds in one session holds all eight in memory simultaneously.
+  The heaviest worlds are the mall (~650–1,050 draw calls with reflections)
+  and the Lido (~280–700 with the mirror). On a typical desktop GPU this is
+  fine; on integrated graphics or mobile, consider an LRU unmount policy for
+  worlds not visited recently. Monitor with `qa_renderInfo()` — the
+  `geometries` and `textures` counts grow as worlds load and never shrink.
 - **Lazy worlds.** A world can load on first need: mount it behind
   `Suspense` in `Scene.tsx` (every world except the island does this, once
   a door to it is in reach), list it in `notReady` in worldStore, and call

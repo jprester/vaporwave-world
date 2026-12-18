@@ -3,8 +3,6 @@ import {
   BOOMBOX_CENTER_Z,
   BOOMBOX_TABLE_DEPTH,
   BOOMBOX_TABLE_WIDTH,
-} from "./MusicPlayer";
-import {
   COLUMN_HALF,
   COLUMN_POSITIONS,
   DOOR_X,
@@ -100,7 +98,7 @@ export interface DoorSpot {
 // The door model is 1.9 m wide and 0.55 m deep; a door facing along x needs
 // the footprint turned.
 // A door given a floor height only stops you on that storey.
-function doorFootprint({ x, y, z, normal }: DoorSpot): Footprint {
+export function doorFootprint({ x, y, z, normal }: DoorSpot): Footprint {
   const alongX = Math.abs(normal[0]) > 0.5;
   return {
     cx: x,
@@ -113,7 +111,7 @@ function doorFootprint({ x, y, z, normal }: DoorSpot): Footprint {
 
 // Where to stand on arriving through a door: `out` metres in front of it,
 // facing away from it.
-function inFrontOf({ x, z, y, normal }: DoorSpot, out: number): SpawnPoint {
+export function inFrontOf({ x, z, y, normal }: DoorSpot, out: number): SpawnPoint {
   const [nx, nz] = normal;
   // yaw 0 looks toward -z and +yaw turns left, so facing (nx, nz) is
   // atan2(-nx, -nz).

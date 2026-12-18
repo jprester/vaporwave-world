@@ -1,12 +1,14 @@
 import {
+  createRef,
   lazy,
   Suspense,
   useCallback,
   useEffect,
-  useRef,
+  useMemo,
   useState,
   useSyncExternalStore,
 } from "react";
+import type { ComponentType, RefObject } from "react";
 import { useThree } from "@react-three/fiber";
 import { Fog, Group, PerspectiveCamera } from "three";
 import Effects from "./Effects";
@@ -41,21 +43,50 @@ import {
 } from "./worldStore";
 
 // Worlds other than the island load lazily, the first time a door to them is
-// in reach (see the *Wanted flags below). The cave and the stockroom are the
-// island's first doors; the rest hang off them or the mall.
+// in reach. The cave and the stockroom are the island's first doors; the rest
+// hang off them or the mall.
 const CaveWorld = lazy(() => import("./cave/CaveWorld"));
 const StockroomWorld = lazy(() => import("./stockroom/StockroomWorld"));
-// The mall loads lazily, the first time a door to it is in reach (see
-// mallWanted below).
 const MallWorld = lazy(() => import("./mall/MallWorld"));
-// The motel is lazily loaded the same way.
 const MotelWorld = lazy(() => import("./motel/MotelWorld"));
-// And the powerhouse, behind door #11 in the stockroom.
 const PowerhouseWorld = lazy(() => import("./powerhouse/PowerhouseWorld"));
-// And the Lido, behind the motel's pool plant.
 const LidoWorld = lazy(() => import("./lido/LidoWorld"));
-// And the planetarium, behind unit U09 on the mall's upper gallery.
 const PlanetariumWorld = lazy(() => import("./planetarium/PlanetariumWorld"));
+
+// ---------------------------------------------------------------------------
+// World slot configuration
+//
+// Every world mounts the same way: a <group> toggled by visibility, a
+// WorldActiveProvider so hidden worlds skip per-frame work, and (for lazy
+// worlds) a WorldBoundary + Suspense around the lazy component. The only
+// variations are:
+//   - lazy:      load on first need behind Suspense (all except the island)
+//   - boundary:  wrap in WorldBoundary for chunk/asset failure handling
+//   - feed:      pass the Plato TV feed textures as a prop
+// ---------------------------------------------------------------------------
+
+interface WorldSlotConfig {
+  id: WorldId;
+  // Lazy-loaded worlds have different prop shapes (some take feed, some
+  // don't), so the config array is heterogeneous. WorldSlot handles passing
+  // the right props for each.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  Component: ComponentType<any>;
+  lazy: boolean;
+  boundary: boolean;
+  feed: boolean;
+}
+
+const WORLD_SLOTS: WorldSlotConfig[] = [
+  { id: "island",      Component: IslandWorld,      lazy: false, boundary: false, feed: false },
+  { id: "cave",        Component: CaveWorld,         lazy: true,  boundary: true,  feed: true  },
+  { id: "stockroom",   Component: StockroomWorld,    lazy: true,  boundary: true,  feed: true  },
+  { id: "mall",        Component: MallWorld,         lazy: true,  boundary: true,  feed: true  },
+  { id: "motel",       Component: MotelWorld,        lazy: true,  boundary: true,  feed: false },
+  { id: "powerhouse",  Component: PowerhouseWorld,   lazy: true,  boundary: true,  feed: true  },
+  { id: "lido",        Component: LidoWorld,         lazy: true,  boundary: true,  feed: false },
+  { id: "planetarium", Component: PlanetariumWorld,  lazy: true,  boundary: true,  feed: false },
+];
 
 // A flag that turns on the first time a world is wanted and stays on: mount a
 // lazy world when a door to it is in reach, and keep it mounted after that.
@@ -65,6 +96,42 @@ function useLazyMount(wanted: boolean) {
     if (wanted) setMounted(true);
   }, [wanted]);
   return mounted;
+}
+
+interface WorldSlotProps {
+  config: WorldSlotConfig;
+  groupRef: RefObject<Group | null>;
+  visible: boolean;
+  active: boolean;
+  wanted: boolean;
+  feed: FeedTextures | null;
+}
+
+function WorldSlot({ config, groupRef, visible, active, wanted, feed }: WorldSlotProps) {
+  const mounted = useLazyMount(wanted);
+  const { id, Component, lazy: isLazy, boundary, feed: hasFeed } = config;
+
+  const inner = hasFeed
+    ? <Component active={active} feed={feed} />
+    : <Component active={active} />;
+
+  const content = isLazy ? (
+    boundary ? (
+      <WorldBoundary world={id}>
+        {mounted && <Suspense fallback={null}>{inner}</Suspense>}
+      </WorldBoundary>
+    ) : (
+      mounted && <Suspense fallback={null}>{inner}</Suspense>
+    )
+  ) : (
+    inner
+  );
+
+  return (
+    <group ref={groupRef} visible={visible}>
+      <WorldActiveProvider active={active}>{content}</WorldActiveProvider>
+    </group>
+  );
 }
 
 // All worlds stay mounted; only the current one is visible (and so drawn and
@@ -145,41 +212,16 @@ export default function Scene() {
   const playerSnapshot = usePlayerController(level, spawn, phase === "out");
   const activeWorld = phase === "out" ? null : world;
 
-  const islandGroup = useRef<Group>(null);
-  const caveGroup = useRef<Group>(null);
-  const stockroomGroup = useRef<Group>(null);
-  const mallGroup = useRef<Group>(null);
-  const motelGroup = useRef<Group>(null);
-  const powerhouseGroup = useRef<Group>(null);
-  const lidoGroup = useRef<Group>(null);
-  const planetariumGroup = useRef<Group>(null);
-  const caveWanted = useLazyMount(
-    world === "cave" || destination === "cave" || nearDoor === "cave",
-  );
-  const stockroomWanted = useLazyMount(
-    world === "stockroom" ||
-      destination === "stockroom" ||
-      nearDoor === "stockroom",
-  );
-  const mallWanted = useLazyMount(
-    world === "mall" || destination === "mall" || nearDoor === "mall",
-  );
-  const motelWanted = useLazyMount(
-    world === "motel" || destination === "motel" || nearDoor === "motel",
-  );
-  const powerhouseWanted = useLazyMount(
-    world === "powerhouse" ||
-      destination === "powerhouse" ||
-      nearDoor === "powerhouse",
-  );
-  const lidoWanted = useLazyMount(
-    world === "lido" || destination === "lido" || nearDoor === "lido",
-  );
-  const planetariumWanted = useLazyMount(
-    world === "planetarium" ||
-      destination === "planetarium" ||
-      nearDoor === "planetarium",
-  );
+  // One ref per world group, created once. IslandFeed needs the island's ref
+  // and the list of all other worlds' refs to hide them while filming.
+  const groupRefs = useMemo(() => {
+    const refs = {} as Record<WorldId, RefObject<Group | null>>;
+    for (const { id } of WORLD_SLOTS) {
+      refs[id] = createRef<Group>();
+    }
+    return refs;
+  }, []);
+
   const [feed, setFeed] = useState<FeedTextures | null>(null);
   const onFeedTextures = useCallback((t: FeedTextures) => setFeed(t), []);
 
@@ -244,108 +286,32 @@ export default function Scene() {
     };
   }, [gl, playerSnapshot]);
 
+  const otherRefs = useMemo(
+    () => WORLD_SLOTS.filter((s) => s.id !== "island").map((s) => groupRefs[s.id]),
+    [groupRefs],
+  );
+
   return (
     <>
-      <group ref={islandGroup} visible={world === "island"}>
-        <WorldActiveProvider active={activeWorld === "island"}>
-          <IslandWorld active={activeWorld === "island"} />
-        </WorldActiveProvider>
-      </group>
-      <group ref={caveGroup} visible={world === "cave"}>
-        <WorldActiveProvider active={activeWorld === "cave"}>
-          <WorldBoundary world="cave">
-            {caveWanted && (
-              <Suspense fallback={null}>
-                <CaveWorld active={activeWorld === "cave"} feed={feed} />
-              </Suspense>
-            )}
-          </WorldBoundary>
-        </WorldActiveProvider>
-      </group>
-      <group ref={stockroomGroup} visible={world === "stockroom"}>
-        <WorldActiveProvider active={activeWorld === "stockroom"}>
-          <WorldBoundary world="stockroom">
-            {stockroomWanted && (
-              <Suspense fallback={null}>
-                <StockroomWorld
-                  active={activeWorld === "stockroom"}
-                  feed={feed}
-                />
-              </Suspense>
-            )}
-          </WorldBoundary>
-        </WorldActiveProvider>
-      </group>
-      <group ref={mallGroup} visible={world === "mall"}>
-        <WorldActiveProvider active={activeWorld === "mall"}>
-          <WorldBoundary world="mall">
-            {mallWanted && (
-              <Suspense fallback={null}>
-                <MallWorld active={activeWorld === "mall"} feed={feed} />
-              </Suspense>
-            )}
-          </WorldBoundary>
-        </WorldActiveProvider>
-      </group>
-      <group ref={motelGroup} visible={world === "motel"}>
-        <WorldActiveProvider active={activeWorld === "motel"}>
-          <WorldBoundary world="motel">
-            {motelWanted && (
-              <Suspense fallback={null}>
-                <MotelWorld active={activeWorld === "motel"} />
-              </Suspense>
-            )}
-          </WorldBoundary>
-        </WorldActiveProvider>
-      </group>
-      <group ref={powerhouseGroup} visible={world === "powerhouse"}>
-        <WorldActiveProvider active={activeWorld === "powerhouse"}>
-          <WorldBoundary world="powerhouse">
-            {powerhouseWanted && (
-              <Suspense fallback={null}>
-                <PowerhouseWorld
-                  active={activeWorld === "powerhouse"}
-                  feed={feed}
-                />
-              </Suspense>
-            )}
-          </WorldBoundary>
-        </WorldActiveProvider>
-      </group>
-      <group ref={lidoGroup} visible={world === "lido"}>
-        <WorldActiveProvider active={activeWorld === "lido"}>
-          <WorldBoundary world="lido">
-            {lidoWanted && (
-              <Suspense fallback={null}>
-                <LidoWorld active={activeWorld === "lido"} />
-              </Suspense>
-            )}
-          </WorldBoundary>
-        </WorldActiveProvider>
-      </group>
-      <group ref={planetariumGroup} visible={world === "planetarium"}>
-        <WorldActiveProvider active={activeWorld === "planetarium"}>
-          <WorldBoundary world="planetarium">
-            {planetariumWanted && (
-              <Suspense fallback={null}>
-                <PlanetariumWorld active={activeWorld === "planetarium"} />
-              </Suspense>
-            )}
-          </WorldBoundary>
-        </WorldActiveProvider>
-      </group>
+      {WORLD_SLOTS.map((config) => (
+        <WorldSlot
+          key={config.id}
+          config={config}
+          groupRef={groupRefs[config.id]}
+          visible={world === config.id}
+          active={activeWorld === config.id}
+          wanted={
+            world === config.id ||
+            destination === config.id ||
+            nearDoor === config.id
+          }
+          feed={feed}
+        />
+      ))}
       <IslandFeed
         enabled={WATCHES_TV.has(world) || WATCHES_TV.has(destination)}
-        island={islandGroup}
-        others={[
-          caveGroup,
-          stockroomGroup,
-          mallGroup,
-          motelGroup,
-          powerhouseGroup,
-          lidoGroup,
-          planetariumGroup,
-        ]}
+        island={groupRefs.island}
+        others={otherRefs}
         islandFog={FOG.island}
         onTextures={onFeedTextures}
       />
