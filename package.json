@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
+    "test": "vitest run",
     "shot": "node scripts/shot.mjs",
     "flicker": "node scripts/qa-flicker.mjs",
     "doortest": "node scripts/door-test.mjs"
@@ -20,25 +21,27 @@
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.5.0",
     "@react-three/postprocessing": "^3.0.4",
+    "postprocessing": "^6.39.1",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3",
+    "three": "^0.182.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@types/three": "^0.182.0",
     "@vitejs/plugin-react": "^5.1.2",
-    "leva": "^0.10.1",
-    "postprocessing": "^6.39.1",
-    "react": "^19.2.3",
-    "react-dom": "^19.2.3",
-    "three": "^0.182.0",
-    "typescript": "^5.9.3",
-    "vite": "^7.3.0"
-  },
-  "devDependencies": {
-    "@eslint/js": "^10.0.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
+    "leva": "^0.10.1",
     "playwright": "^1.60.0",
+    "typescript": "^5.9.3",
     "typescript-eslint": "^8.75.0",
-    "vite-plugin-glsl": "^1.6.0"
+    "vite": "^7.3.0",
+    "vite-plugin-glsl": "^1.6.0",
+    "vitest": "^5.1.2"
   }
 }

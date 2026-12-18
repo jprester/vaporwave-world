@@ -291,7 +291,7 @@ export function usePlayerController(
 }
 
 // The highest floor under (x, z) that isn't more than a step above the feet.
-function floorUnder(level: Level, x: number, z: number, feetY: number) {
+export function floorUnder(level: Level, x: number, z: number, feetY: number) {
   let y = level.floorY;
   if (!level.floors) return y;
   for (const p of level.floors) {
@@ -302,7 +302,7 @@ function floorUnder(level: Level, x: number, z: number, feetY: number) {
   return y;
 }
 
-function pushOutOfFootprint(
+export function pushOutOfFootprint(
   camera: { position: Vector3 },
   velocity: Vector3,
   { cx, cz, w, d }: Footprint,
