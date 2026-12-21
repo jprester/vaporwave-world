@@ -18,10 +18,11 @@ import {
   PlaneGeometry,
   SRGBColorSpace,
   Shape,
-  ShaderMaterial,
   type Material,
   type Texture,
 } from "three";
+import { MeshBasicNodeMaterial } from "three/webgpu";
+import { tsl, type N } from "../tsl";
 import DoorTrigger from "../DoorTrigger";
 import MallDoor from "../mall/MallDoor";
 import { markWorldReady } from "../worldStore";
@@ -416,145 +417,125 @@ function Shell({ a }: { a: Assets }) {
 
 // ── The dome ─────────────────────────────────────────────────────────────
 
-const DOME_VERT = /* glsl */ `
-  varying vec3 vWorld;
-  void main() {
-    vec4 w = modelMatrix * vec4(position, 1.0);
-    vWorld = w.xyz;
-    gl_Position = projectionMatrix * viewMatrix * w;
-  }
-`;
-
 // The sky over Plato's Cove at 18:47, as the projector shows it: a violet
 // night going navy at the zenith, the sunset held low in the west, two
 // layers of stars, the Milky Way, and the chart (figures, names, the island's
-// skyline) over the top. Output is linear HDR.
-const DOME_FRAG = /* glsl */ `
-  uniform float uTime;
-  uniform sampler2D uChart;
-  uniform vec3 uCenter;
-  varying vec3 vWorld;
+// skyline) over the top. Output is linear HDR. (TSL; was a GLSL shader.)
+function makeDomeMaterial(chart: Texture) {
+  const {
+    Fn, abs, asin, atan, clamp, dot, exp, float, floor, fract, length, max, mix, normalize,
+    positionWorld, pow, sin, smoothstep, step, texture, uniform, vec2, vec3, dFdx, dFdy,
+  } = tsl;
+  const PI = Math.PI;
+  const uTime = uniform(0);
+  const center = vec3(C.DOME_X, C.SPRING_Y, C.DOME_Z);
 
-  #define PI 3.14159265
-
-  float hash13(vec3 p) {
-    p = fract(p * 0.1031);
-    p += dot(p, p.zyx + 31.32);
-    return fract((p.x + p.y) * p.z);
-  }
-  vec3 hash33(vec3 p) {
-    p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
-    return fract(sin(p) * 43758.5453123);
-  }
-  float noise(vec3 p) {
-    vec3 i = floor(p);
-    vec3 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
+  const hash13 = Fn(([q]: [N]) => {
+    let p = fract(q.mul(0.1031));
+    p = p.add(dot(p, p.zyx.add(31.32)));
+    return fract(p.x.add(p.y).mul(p.z));
+  });
+  const hash33 = Fn(([p]: [N]) =>
+    fract(
+      sin(vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)))).mul(
+        43758.5453123,
+      ),
+    ),
+  );
+  const noise = Fn(([p]: [N]) => {
+    const i = floor(p);
+    let f = fract(p);
+    f = f.mul(f).mul(f.mul(-2).add(3));
+    const h = (x: number, y: number, z: number) => hash13(i.add(vec3(x, y, z)));
     return mix(
-      mix(mix(hash13(i), hash13(i + vec3(1, 0, 0)), f.x), mix(hash13(i + vec3(0, 1, 0)), hash13(i + vec3(1, 1, 0)), f.x), f.y),
-      mix(mix(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), f.x), mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1, 1, 1)), f.x), f.y),
-      f.z);
-  }
-  float fbm(vec3 p) {
-    float v = 0.0;
-    float a = 0.5;
-    for (int i = 0; i < 4; i++) {
-      v += a * noise(p);
-      p *= 2.03;
+      mix(mix(h(0, 0, 0), h(1, 0, 0), f.x), mix(h(0, 1, 0), h(1, 1, 0), f.x), f.y),
+      mix(mix(h(0, 0, 1), h(1, 0, 1), f.x), mix(h(0, 1, 1), h(1, 1, 1), f.x), f.y),
+      f.z,
+    );
+  });
+  const fbm = Fn(([q]: [N]) => {
+    let p = q;
+    let v: N = float(0);
+    let a = 0.5;
+    for (let i = 0; i < 4; i++) {
+      v = v.add(noise(p).mul(a));
+      p = p.mul(2.03);
       a *= 0.5;
     }
     return v;
-  }
+  });
   // One layer of stars: one candidate per cell of a 3D grid, kept if it is
   // bright enough, drawn as a soft dot.
-  float stars(vec3 dir, float scale, float keep, float radius) {
-    vec3 p = dir * scale;
-    vec3 cell = floor(p);
-    vec3 f = fract(p);
-    vec3 r = hash33(cell);
-    float h = hash13(cell + 17.0);
-    if (h > keep) return 0.0;
-    vec3 at = 0.15 + 0.7 * r;
-    float d = length(f - at);
-    float tw = 0.75 + 0.25 * sin(uTime * (1.0 + 3.0 * r.x) + 40.0 * r.y);
-    return smoothstep(radius, 0.0, d) * (0.4 + 1.6 * (1.0 - h / keep)) * tw;
-  }
+  const stars = (dir: N, scale: number, keep: number, radius: number) => {
+    const p = dir.mul(scale);
+    const cell = floor(p);
+    const f = fract(p);
+    const r = hash33(cell);
+    const h = hash13(cell.add(17));
+    const at = r.mul(0.7).add(0.15);
+    const d = length(f.sub(at));
+    const tw = sin(uTime.mul(r.x.mul(3).add(1)).add(r.y.mul(40))).mul(0.25).add(0.75);
+    return smoothstep(radius, 0, d)
+      .mul(h.div(keep).oneMinus().mul(1.6).add(0.4))
+      .mul(tw)
+      .mul(step(h, keep));
+  };
 
-  void main() {
-    vec3 dir = normalize(vWorld - uCenter);
-    float el = asin(clamp(dir.y, 0.0, 1.0));
-    float h = el / (PI * 0.5);
-    float flat_ = max(length(dir.xz), 1e-4);
+  const material = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: true, fog: false });
+  material.colorNode = Fn(() => {
+    const dir = normalize(positionWorld.sub(center));
+    const el = asin(clamp(dir.y, 0, 1));
+    const h = el.div(PI * 0.5);
+    const flat = max(length(dir.xz), 1e-4);
     // 1 to the west (-x), 0 to the east.
-    float west = clamp(-dir.x / flat_, -1.0, 1.0) * 0.5 + 0.5;
+    const west = clamp(dir.x.negate().div(flat), -1, 1).mul(0.5).add(0.5);
 
-    vec3 zenith = vec3(0.006, 0.006, 0.03);
-    vec3 mid = vec3(0.035, 0.014, 0.11);
-    vec3 low = vec3(0.10, 0.035, 0.20);
-    vec3 col = mix(low, mid, smoothstep(0.0, 0.35, h));
-    col = mix(col, zenith, smoothstep(0.35, 1.0, h));
+    let col: N = mix(vec3(0.1, 0.035, 0.2), vec3(0.035, 0.014, 0.11), smoothstep(0, 0.35, h));
+    col = mix(col, vec3(0.006, 0.006, 0.03), smoothstep(0.35, 1, h));
 
     // The sunset, held: orange at the waterline going pink, strongest in
     // the west and still a glow all round.
-    float glowAmt = exp(-h * 7.0) * (0.12 + 0.88 * pow(west, 2.2));
-    vec3 sunset = mix(vec3(1.0, 0.38, 0.12), vec3(0.95, 0.12, 0.45), smoothstep(0.0, 0.14, h));
+    const glowAmt = exp(h.mul(-7)).mul(pow(west, 2.2).mul(0.88).add(0.12));
+    let sunset: N = mix(vec3(1, 0.38, 0.12), vec3(0.95, 0.12, 0.45), smoothstep(0, 0.14, h));
     sunset = mix(sunset, vec3(0.45, 0.12, 0.6), smoothstep(0.12, 0.35, h));
-    col += sunset * glowAmt * 1.25;
+    col = col.add(sunset.mul(glowAmt).mul(1.25));
 
-    // The cove lights' wash up the foot of the dome: teal in the east, pink
-    // in the west.
-    col += mix(vec3(0.05, 0.5, 0.48), vec3(0.6, 0.1, 0.4), west) * exp(-h * 40.0) * 0.8;
+    // The cove lights' wash up the foot of the dome: teal east, pink west.
+    col = col.add(mix(vec3(0.05, 0.5, 0.48), vec3(0.6, 0.1, 0.4), west).mul(exp(h.mul(-40))).mul(0.8));
 
     // The Milky Way, a tilted band, drifting very slowly.
-    vec3 n = normalize(vec3(0.42, 0.5, 0.76));
-    float d = dot(dir, n);
-    vec3 q = dir * 5.0 + vec3(uTime * 0.004, 0.0, 0.0);
-    float cloud = fbm(q * 1.6);
-    float band = exp(-d * d / (0.03 + 0.02 * cloud)) * smoothstep(0.25, 0.75, cloud + 0.15);
-    vec3 milky = mix(vec3(0.42, 0.25, 0.75), vec3(0.95, 0.35, 0.7), fbm(q * 3.1 + 7.0));
-    float dark = smoothstep(0.55, 0.7, fbm(q * 4.0 + 3.0));
-    col += milky * band * (0.42 - 0.25 * dark) * smoothstep(0.03, 0.2, h);
+    const n = vec3(0.42, 0.5, 0.76).normalize();
+    const d = dot(dir, n);
+    const q = dir.mul(5).add(vec3(uTime.mul(0.004), 0, 0));
+    const cloud = fbm(q.mul(1.6));
+    const band = exp(d.mul(d).negate().div(cloud.mul(0.02).add(0.03))).mul(smoothstep(0.25, 0.75, cloud.add(0.15)));
+    const milky = mix(vec3(0.42, 0.25, 0.75), vec3(0.95, 0.35, 0.7), fbm(q.mul(3.1).add(7)));
+    const dark = smoothstep(0.55, 0.7, fbm(q.mul(4).add(3)));
+    col = col.add(milky.mul(band).mul(dark.mul(-0.25).add(0.42)).mul(smoothstep(0.03, 0.2, h)));
 
     // Stars, fewer and fainter toward the horizon's glow.
-    float s = stars(dir, 140.0, 0.22, 0.16) + stars(dir, 60.0, 0.12, 0.11) * 2.2;
-    s += band * stars(dir, 260.0, 0.35, 0.2) * 0.8;
-    col += vec3(0.95, 0.92, 1.0) * s * smoothstep(0.04, 0.2, h) * (1.0 - glowAmt * 0.8);
+    let st: N = stars(dir, 140, 0.22, 0.16).add(stars(dir, 60, 0.12, 0.11).mul(2.2));
+    st = st.add(band.mul(stars(dir, 260, 0.35, 0.2)).mul(0.8));
+    col = col.add(vec3(0.95, 0.92, 1).mul(st).mul(smoothstep(0.04, 0.2, h)).mul(glowAmt.mul(-0.8).add(1)));
 
     // The chart, on top. Sample with the gradient of a seam-free azimuth so
     // the wrap at the south doesn't draw a line.
-    float az = atan(dir.x, -dir.z);
-    vec2 uv = vec2(az / (2.0 * PI) + 0.5, h);
-    vec2 uv2 = vec2(fract(uv.x + 0.5), h);
-    vec2 dx = dFdx(uv);
-    vec2 dy = dFdy(uv);
-    vec2 dx2 = dFdx(uv2);
-    vec2 dy2 = dFdy(uv2);
-    if (abs(dx2.x) + abs(dy2.x) < abs(dx.x) + abs(dy.x)) {
-      dx = dx2;
-      dy = dy2;
-    }
-    vec4 chart = textureGrad(uChart, uv, dx, dy);
-    col = mix(col, chart.rgb * 1.7, chart.a);
-
-    gl_FragColor = vec4(col, 1.0);
-  }
-`;
+    const az = atan(dir.x, dir.z.negate());
+    const uv = vec2(az.div(2 * PI).add(0.5), h);
+    const uv2 = vec2(fract(uv.x.add(0.5)), h);
+    const seamFree = abs(dFdx(uv2).x).add(abs(dFdy(uv2).x)).lessThan(abs(dFdx(uv).x).add(abs(dFdy(uv).x)));
+    const dx = seamFree.select(dFdx(uv2), dFdx(uv));
+    const dy = seamFree.select(dFdy(uv2), dFdy(uv));
+    const chartSample = texture(chart, uv).grad(dx, dy);
+    return mix(col, chartSample.rgb.mul(1.7), chartSample.a);
+  })();
+  return Object.assign(material, { uniforms: { uTime, uChart: { value: chart } } });
+}
 
 function Dome({ a }: { a: Assets }) {
   const m = a.mats;
   const material = useMemo(() => {
-    const chart = makeSkyChartTexture();
-    return new ShaderMaterial({
-      vertexShader: DOME_VERT,
-      fragmentShader: DOME_FRAG,
-      uniforms: {
-        uTime: { value: 0 },
-        uChart: { value: chart },
-        uCenter: { value: [C.DOME_X, C.SPRING_Y, C.DOME_Z] },
-      },
-      side: BackSide,
-      depthWrite: true,
-    });
+    return makeDomeMaterial(makeSkyChartTexture());
   }, []);
   useEffect(() => () => {
     (material.uniforms.uChart.value as Texture).dispose();

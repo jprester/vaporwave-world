@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { Text } from "@react-three/drei";
+import CanvasText from "../CanvasText";
 import { useLoader } from "@react-three/fiber";
 import { Color, MeshPhysicalMaterial, TextureLoader, Vector2 } from "three";
 import { configureRepeatingTexture, TILE_TEXTURE_PATHS } from "../materials";
@@ -65,24 +65,19 @@ export default function PlatoSign() {
         receiveShadow>
         <boxGeometry args={[PEDESTAL_WIDTH, PEDESTAL_HEIGHT, PEDESTAL_DEPTH]} />
       </mesh>
-      <Text
+      <CanvasText
         name="plato-text"
         font="/fonts/Italianno-Regular.ttf"
         position={[0, FLOOR_HEIGHT + 7.6, textZ]}
         fontSize={1.45}
         lineHeight={0.82}
         letterSpacing={-0.03}
-        anchorX="center"
-        anchorY="middle"
-        maxWidth={PEDESTAL_WIDTH - 0.2}
-        textAlign="center"
-        outlineColor="#ff7cc8"
-        outlineWidth={0}
-        outlineBlur={0.45}
-        outlineOpacity={0.9}>
-        Plato's{"\n"}Cove
-        <meshBasicMaterial color={neonCore} toneMapped={false} />
-      </Text>
+        emissive={neonCore}
+        glowColor="#ff7cc8"
+        glowBlur={0.45}
+        glowOpacity={0.9}>
+        {"Plato's\nCove"}
+      </CanvasText>
       <pointLight
         name="neon-sign-glow"
         position={[0, FLOOR_HEIGHT + 7.6, textZ + 1.1]}

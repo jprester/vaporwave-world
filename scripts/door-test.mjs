@@ -204,7 +204,9 @@ try {
     }
   }
 } finally {
-  await browser.close();
+  // Playwright sometimes never hears that Chrome has exited; don't let that
+  // hold back the result (process.exit below ends it either way).
+  await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 5000))]);
 }
 
 const passed = checks - failures;

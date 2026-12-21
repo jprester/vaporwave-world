@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useRef } from "react";
-import { useFrame, useLoader } from "@react-three/fiber";
+import { useEffect, useMemo } from "react";
+import { useFrame, useLoader, useThree } from "@react-three/fiber";
+import { TextureLoader, Vector2, Vector3 } from "three";
+import { MeshPhysicalNodeMaterial, type Renderer } from "three/webgpu";
+import { tsl } from "../tsl";
 import {
-  MeshPhysicalMaterial,
-  PlaneGeometry,
-  RepeatWrapping,
-  Texture,
-  TextureLoader,
-  Vector2,
-  Vector3,
-} from "three";
-import { Water } from "three/examples/jsm/objects/Water.js";
+  PoolCaustics,
+  hideWaterFrom,
+  poolCausticsEmissive,
+  poolWaterMaterial,
+  waterLayers,
+  type PoolBounds,
+} from "../water/poolWater";
+import { useDisposable } from "../useDisposable";
 import {
   configureRepeatingTexture,
   disposeTiledMaterial,
@@ -29,60 +31,68 @@ import {
   POOL_WIDTH,
 } from "./constants";
 
-export default function FloatingFloor({ sunDirection }: { sunDirection: Vector3 }) {
+export default function FloatingFloor({
+  sunDirection,
+  active,
+}: {
+  sunDirection: Vector3;
+  active: boolean;
+}) {
   const [colorMap, normalMap, roughnessMap] = useLoader(
     TextureLoader,
     TILE_TEXTURE_PATHS,
   );
   const waterNormals = useLoader(TextureLoader, "/textures/waternormals.jpg");
 
-  const poolWaterRef = useRef<Water>(null);
+  const camera = useThree((st) => st.camera);
+  const gl = useThree((st) => st.gl) as unknown as Renderer;
+
+  // The pool, after three.js r188's webgpu_demo_hall: caustics computed from
+  // the same waves that move the surface, light the basin; the surface
+  // mirrors the sky and shows the tiles through it, bluer with depth.
+  const poolBounds: PoolBounds = useMemo(
+    () => ({
+      waterY: FLOOR_HEIGHT - POOL_WATER_DROP,
+      floorY: FLOOR_HEIGHT - POOL_RECESS,
+      minX: POOL_CENTER_X - POOL_WIDTH / 2,
+      maxX: POOL_CENTER_X + POOL_WIDTH / 2,
+      minZ: POOL_CENTER_Z - POOL_DEPTH / 2,
+      maxZ: POOL_CENTER_Z + POOL_DEPTH / 2,
+    }),
+    [],
+  );
+  const caustics = useMemo(
+    () =>
+      new PoolCaustics({
+        depth: POOL_RECESS - POOL_WATER_DROP,
+        // A low sun: let the light come in steeper than it does, or the
+        // pool would sit wholly in the deck's shadow (the demo does the same).
+        sun: new Vector3(sunDirection.x, Math.max(sunDirection.y, 0.55), sunDirection.z),
+        intensity: 1.5,
+      }),
+    [sunDirection],
+  );
+  useDisposable(caustics, () => caustics.dispose());
+  useFrame(() => {
+    if (active) caustics.update(gl);
+  });
+
   const poolWater = useMemo(() => {
-    const tNormals = waterNormals.clone();
-    tNormals.wrapS = RepeatWrapping;
-    tNormals.wrapT = RepeatWrapping;
-    tNormals.needsUpdate = true;
-
-    const waterObject = new Water(
-      new PlaneGeometry(POOL_WIDTH - 0.05, POOL_DEPTH - 0.05),
-      {
-        textureWidth: 512,
-        textureHeight: 512,
-        waterNormals: tNormals,
-        sunDirection: new Vector3(),
-        sunColor: 0xff5cb0,
-        waterColor: 0x1d4a52,
-        distortionScale: 0.15,
-        fog: true,
-      },
-    );
-
-    waterObject.rotation.x = -Math.PI / 2;
-    waterObject.material.transparent = true;
-    waterObject.material.depthWrite = false;
-    // The built-in Water shader is reflection-only and fully opaque. Drive its
-    // alpha from the Fresnel term (`reflectance`) it already computes: looking
-    // straight down the water is clear so the pool tiles show through, while at
-    // grazing angles it stays opaque and mirror-like (keeps the sky reflection).
-    waterObject.material.fragmentShader =
-      waterObject.material.fragmentShader.replace(
-        "gl_FragColor = vec4( outgoingLight, alpha );",
-        "gl_FragColor = vec4( outgoingLight, mix( 0.16, 0.92, smoothstep( 0.3, 1.0, reflectance ) ) );",
-      );
-
-    return waterObject;
-  }, [waterNormals]);
-
-  useEffect(() => {
-    if (poolWater) {
-      poolWater.material.uniforms.sunDirection.value.copy(sunDirection);
-    }
-  }, [poolWater, sunDirection]);
-
-  useFrame((_, delta) => {
-    if (poolWaterRef.current) {
-      poolWaterRef.current.material.uniforms.time.value += delta * 0.15;
-    }
+    const reflection = tsl.reflector({ resolutionScale: 0.6 });
+    reflection.target.rotateX(-Math.PI / 2);
+    reflection.target.position.set(POOL_CENTER_X, poolBounds.waterY, POOL_CENTER_Z);
+    hideWaterFrom(reflection, camera);
+    const { material } = poolWaterMaterial({
+      normals: waterNormals,
+      reflection,
+      scatter: "#5ccfd6",
+      absorb: [0.3, 0.06, 0.05],
+    });
+    return { reflection, material };
+  }, [waterNormals, poolBounds, camera]);
+  useDisposable(poolWater, () => {
+    poolWater.material.dispose();
+    poolWater.reflection.dispose();
   });
 
   const makeTiledMaterial = (
@@ -92,10 +102,11 @@ export default function FloatingFloor({ sunDirection }: { sunDirection: Vector3 
     offsetX = 0,
     offsetY = 0,
     repeatXSign = 1,
+    underwater = false,
   ) => {
     const repeatX = (width / worldSize) * repeatXSign;
     const repeatY = height / worldSize;
-    return new MeshPhysicalMaterial({
+    const m = new MeshPhysicalNodeMaterial({
       map: configureRepeatingTexture(
         colorMap.clone(),
         repeatX,
@@ -129,6 +140,8 @@ export default function FloatingFloor({ sunDirection }: { sunDirection: Vector3 
       clearcoatRoughness: 0.06,
       envMapIntensity: 1.2,
     });
+    if (underwater) m.emissiveNode = poolCausticsEmissive(caustics, poolBounds, { strength: 1.0 });
+    return m;
   };
 
   const floorOffset = (
@@ -242,9 +255,11 @@ export default function FloatingFloor({ sunDirection }: { sunDirection: Vector3 
       FLOOR_TEXTURE_WORLD_SIZE,
       offsetX,
       offsetY,
+      1,
+      true,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [colorMap, normalMap, roughnessMap]);
+  }, [colorMap, normalMap, roughnessMap, caustics, poolBounds]);
 
   const WALL_TILE_WORLD_SIZE = FLOOR_TEXTURE_WORLD_SIZE;
   const poolWallMaterials = useMemo(() => {
@@ -258,6 +273,8 @@ export default function FloatingFloor({ sunDirection }: { sunDirection: Vector3 
       WALL_TILE_WORLD_SIZE,
       (POOL_CENTER_X - POOL_WIDTH / 2) / WALL_TILE_WORLD_SIZE,
       wallVOffset,
+      1,
+      true,
     );
     const nsBack = makeTiledMaterial(
       POOL_WIDTH,
@@ -266,6 +283,7 @@ export default function FloatingFloor({ sunDirection }: { sunDirection: Vector3 
       (POOL_CENTER_X + POOL_WIDTH / 2) / WALL_TILE_WORLD_SIZE,
       wallVOffset,
       -1,
+      true,
     );
     const ewEast = makeTiledMaterial(
       POOL_DEPTH,
@@ -273,6 +291,8 @@ export default function FloatingFloor({ sunDirection }: { sunDirection: Vector3 
       WALL_TILE_WORLD_SIZE,
       (POOL_CENTER_Z - POOL_DEPTH / 2) / WALL_TILE_WORLD_SIZE,
       wallVOffset,
+      1,
+      true,
     );
     const ewWest = makeTiledMaterial(
       POOL_DEPTH,
@@ -281,26 +301,22 @@ export default function FloatingFloor({ sunDirection }: { sunDirection: Vector3 
       (POOL_CENTER_Z + POOL_DEPTH / 2) / WALL_TILE_WORLD_SIZE,
       wallVOffset,
       -1,
+      true,
     );
     return { nsFront, nsBack, ewEast, ewWest };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [colorMap, normalMap, roughnessMap, WALL_TILE_WORLD_SIZE]);
+  }, [colorMap, normalMap, roughnessMap, WALL_TILE_WORLD_SIZE, caustics, poolBounds]);
 
   useEffect(
     () => () => {
       slabMaterials.forEach(disposeTiledMaterial);
       disposeTiledMaterial(poolFloorMaterial);
-      poolWater.geometry.dispose();
-      poolWater.material.dispose();
-      // The pool water clones the shared water-normals texture for its own
-      // wrapping; release that clone (the ocean's copy stays alive).
-      (poolWater.material.uniforms.normalSampler.value as Texture).dispose();
       disposeTiledMaterial(poolWallMaterials.nsFront);
       disposeTiledMaterial(poolWallMaterials.nsBack);
       disposeTiledMaterial(poolWallMaterials.ewEast);
       disposeTiledMaterial(poolWallMaterials.ewWest);
     },
-    [slabMaterials, poolFloorMaterial, poolWater, poolWallMaterials],
+    [slabMaterials, poolFloorMaterial, poolWallMaterials],
   );
 
   const wallCenterY = poolFloorTopY + POOL_RECESS / 2;
@@ -354,11 +370,15 @@ export default function FloatingFloor({ sunDirection }: { sunDirection: Vector3 
         material={poolWallMaterials.ewWest}>
         <planeGeometry args={[POOL_DEPTH, POOL_RECESS]} />
       </mesh>
-      <primitive
-        ref={poolWaterRef}
-        object={poolWater}
+      <primitive object={poolWater.reflection.target} />
+      <mesh
+        name="pool-water"
         position={[POOL_CENTER_X, poolWaterY, POOL_CENTER_Z]}
-      />
+        rotation={[-Math.PI / 2, 0, 0]}
+        material={poolWater.material}
+        layers={waterLayers}>
+        <planeGeometry args={[POOL_WIDTH - 0.05, POOL_DEPTH - 0.05]} />
+      </mesh>
     </group>
   );
 }

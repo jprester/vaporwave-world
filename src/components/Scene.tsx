@@ -9,7 +9,9 @@ import {
 } from "react";
 import { useThree } from "@react-three/fiber";
 import { Fog, Group, PerspectiveCamera } from "three";
+import type { WebGPURenderer } from "three/webgpu";
 import Effects from "./Effects";
+import { WaterClock } from "./water/WaterClock";
 import IslandFeed, { type FeedTextures } from "./IslandFeed";
 import IslandWorld from "./island/IslandWorld";
 import {
@@ -180,6 +182,7 @@ export default function Scene() {
     nearDoor === "planetarium";
   if (wantPlanetarium && !planetariumWanted) setPlanetariumWanted(true);
   const [feed, setFeed] = useState<FeedTextures | null>(null);
+  const feedOn = WATCHES_TV.has(world) || WATCHES_TV.has(destination);
   const onFeedTextures = useCallback((t: FeedTextures) => setFeed(t), []);
 
   useEffect(() => {
@@ -220,24 +223,29 @@ export default function Scene() {
 
     window.travel = travel;
     window.qa_doors = () => JSON.stringify(LEVELS[getSnapshot().world].doors);
-    // Draw calls and triangles over one whole frame (every composer pass),
+    // Draw calls and triangles over one whole frame (every pass),
     // plus the GPU memory counts.
     window.qa_renderInfo = async () => {
       const frame = () =>
         new Promise<void>((r) => window.requestAnimationFrame(() => r()));
       await frame();
-      gl.info.autoReset = false;
-      gl.info.reset();
+      // R3F types `gl` as a WebGLRenderer; WebGPURenderer's counters differ
+      // (its render.calls counts render passes since startup).
+      const { info: stats } = gl as unknown as WebGPURenderer;
+      stats.autoReset = false;
+      stats.reset();
       await frame();
       const info = {
-        calls: gl.info.render.calls,
-        triangles: gl.info.render.triangles,
-        lines: gl.info.render.lines,
-        geometries: gl.info.memory.geometries,
-        textures: gl.info.memory.textures,
-        programs: gl.info.programs?.length ?? 0,
+        calls: stats.render.drawCalls,
+        passes: stats.render.frameCalls,
+        triangles: stats.render.triangles,
+        lines: stats.render.lines,
+        geometries: stats.memory.geometries,
+        textures: stats.memory.textures,
+        renderTargets: stats.memory.renderTargets,
+        programs: stats.memory.programs,
       };
-      gl.info.autoReset = true;
+      stats.autoReset = true;
       return JSON.stringify(info);
     };
   }, [gl, playerSnapshot]);
@@ -245,7 +253,10 @@ export default function Scene() {
   return (
     <>
       <group ref={islandGroup} visible={world === "island"}>
-        <IslandWorld active={world === "island" && phase !== "out"} />
+        <IslandWorld
+          active={world === "island" && phase !== "out"}
+          filmed={feedOn}
+        />
       </group>
       <group ref={caveGroup} visible={world === "cave"}>
         {caveWanted && (
@@ -308,7 +319,7 @@ export default function Scene() {
         )}
       </group>
       <IslandFeed
-        enabled={WATCHES_TV.has(world) || WATCHES_TV.has(destination)}
+        enabled={feedOn}
         island={islandGroup}
         others={[
           caveGroup,
@@ -322,6 +333,7 @@ export default function Scene() {
         islandFog={FOG.island}
         onTextures={onFeedTextures}
       />
+      <WaterClock />
       <Effects world={world} />
     </>
   );

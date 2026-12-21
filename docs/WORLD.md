@@ -238,23 +238,39 @@ a door back to each, so it's the hub:
 
   `stockroom/models.ts` has `useFittedModel` to clone a GLB at a given
   height, standing on y = 0.
-- **Rendering:** App sets ACES tone mapping, but `@react-three/postprocessing`'s
-  EffectComposer sets the renderer to `NoToneMapping` while it's mounted,
-  and no pass in the chain tone-maps, so (going by the code) frames reach
-  the screen untone-mapped; grade with light and material values. Bloom threshold is 1.2, so emissive parts need
-  `toneMapped: false` and colors above ~1.5. Custom shaders output linear
-  HDR. The EffectComposer turns `autoClear` off, so manual render-target
-  renders must `gl.clear()` first. A world can adjust the grade in
-  `GRADE` (Effects): the mall's bloom is wider and its vignette darker.
+- **Rendering:** three r188's `WebGPURenderer` (WebGPU, or WebGL2 where the
+  browser lacks it; `?webgl` forces WebGL2). Shaders are TSL node materials
+  (`three/webgpu`, `three/tsl`, through the untyped `tsl` facade in
+  `components/tsl.ts`); no GLSL and no `ShaderMaterial`. Post is a
+  `RenderPipeline` in `Effects.tsx`; it converts to sRGB but does not
+  tone-map (the worlds were graded that way under the old composer), so
+  grade with light and material values. Bloom threshold is 1.2, so
+  emissive parts need `toneMapped: false` and colors above ~1.5. A world
+  can adjust the grade in `GRADE` (Effects). `?nopost` skips post. The
+  scene pass has 4x MSAA. A render target's v runs from the top: flip it
+  when sampling one with mesh UVs. Two `texture()` nodes that hold the
+  same texture when a shader is built are merged into one, so give each
+  swappable slot its own placeholder (see `cave/crtMaterial.ts`).
+  drei's `<Text>` (troika) does not work under WebGPU: use `CanvasText`.
+  React StrictMode disposes `useMemo`'d objects in dev, and WebGPU render
+  targets stay destroyed, so dispose GPU objects through `useDisposable`.
+- **Water** (`components/water/`, after three's `webgpu_demo_hall`):
+  `PoolCaustics` refracts a wave grid onto the floor into a texture each
+  frame (only while the world is current); `poolCausticsEmissive` lights a
+  basin's tiles with it; `poolWaterMaterial` refracts and absorbs the
+  scene behind the surface and mixes in a `reflector()` by Fresnel; and
+  `makeSteam` is a ray-marched volume. Water surfaces that read the
+  viewport must be on `WATER_LAYER` (`layers={waterLayers}`), and every
+  reflector must `hideWaterFrom` its camera, or the frame breaks. The
+  steam reads the viewport's depth, so it's on that layer too.
 - **Reflections.** The mall's concourse has real planar reflections
-  (`mall/wetFloor.ts`): the scene rendered from the mirrored camera into a
-  half-float target with mipmaps, only while the mall is the current world,
-  and added (not multiplied) into the floor by a shader patch. The floor's
+  (`mall/wetFloor.ts`): a TSL `reflector()` with mipmaps, added (not
+  multiplied) into the floor's emissive. The floor's
   roughness map is also its wetness map: puddles reflect sharply and
   strongly, polished dry terrazzo softly (a blurrier mip). It roughly
   doubles the mall's draw calls; use it on one big floor, not everywhere.
-  The Lido uses three's own: `Water` on the long pool (as on the island)
-  and a `Reflector` mirror at the end of the flooded wing, which only
+  The Lido's pools use `poolWaterMaterial` (the island's ocean three's
+  `WaterMesh`), and a `reflector()` mirror stands at the end of the flooded wing, which only
   renders while the camera is near enough to see into it (a plain
   silvered panel stands in from the hall).
 - **Player:** radius 1.2, eye height 1.7. Keep walkways at least 2.6 wide.

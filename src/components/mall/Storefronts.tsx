@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { Text, useGLTF, useTexture } from "@react-three/drei";
+import { useGLTF, useTexture } from "@react-three/drei";
+import CanvasText from "../CanvasText";
 import { useFrame } from "@react-three/fiber";
 import {
   AdditiveBlending,
@@ -675,21 +676,17 @@ function Agency({ shared }: { shared: Shared }) {
         </mesh>
       </group>
       {/* The island's own neon, hung in the window to the right. */}
-      <Text
+      <CanvasText
         font="/fonts/Italianno-Regular.ttf"
         position={[2.45, 2.6, -0.35]}
         fontSize={0.62}
         lineHeight={0.8}
-        anchorX="center"
-        anchorY="middle"
-        textAlign="center"
-        outlineColor="#ff7cc8"
-        outlineWidth={0}
-        outlineBlur={0.2}
-        outlineOpacity={0.9}>
-        Plato's{"\n"}Cove
-        <meshBasicMaterial color={neon} toneMapped={false} />
-      </Text>
+        emissive={neon}
+        glowColor="#ff7cc8"
+        glowBlur={0.2}
+        glowOpacity={0.9}>
+        {"Plato's\nCove"}
+      </CanvasText>
       <pointLight position={[2.45, 2.6, 0.6]} color="#ff5cb0" intensity={6} distance={9} decay={2} />
     </>
   );

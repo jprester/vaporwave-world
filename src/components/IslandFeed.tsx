@@ -10,8 +10,11 @@ import {
   SRGBColorSpace,
   Texture,
   Vector3,
-  WebGLRenderTarget,
+  RenderTarget,
 } from "three";
+import type { Renderer } from "three/webgpu";
+import { useDisposable } from "./useDisposable";
+import { WATER_LAYER } from "./water/poolWater";
 
 // "Plato TV": the island as a live broadcast on the cave's CRTs (and the
 // stockroom's desk monitor). While either is (about to be) on screen, a
@@ -140,16 +143,18 @@ export default function IslandFeed({
 
   const target = useMemo(
     () =>
-      new WebGLRenderTarget(FEED_WIDTH, FEED_HEIGHT, {
+      new RenderTarget(FEED_WIDTH, FEED_HEIGHT, {
         type: HalfFloatType,
         depthBuffer: true,
       }),
     [],
   );
-  const camera = useMemo(
-    () => new PerspectiveCamera(50, FEED_WIDTH / FEED_HEIGHT, 1, 20000),
-    [],
-  );
+  const camera = useMemo(() => {
+    const c = new PerspectiveCamera(50, FEED_WIDTH / FEED_HEIGHT, 1, 20000);
+    // Film the pool's surface too.
+    c.layers.enable(WATER_LAYER);
+    return c;
+  }, []);
   const lookTarget = useMemo(() => new Vector3(), []);
   const driftOffset = useMemo(() => new Vector3(), []);
 
@@ -173,11 +178,9 @@ export default function IslandFeed({
 
   useEffect(() => {
     onTextures({ feed: target.texture, overlay: overlay.texture });
-    return () => {
-      target.dispose();
-      overlay.texture.dispose();
-    };
   }, [onTextures, overlay, target]);
+  useDisposable(target, () => target.dispose());
+  useDisposable(overlay, () => overlay.texture.dispose());
 
   useEffect(() => {
     window.setFeedSegment = (i: number | null) => {
@@ -193,7 +196,7 @@ export default function IslandFeed({
     };
   }, []);
 
-  // Default priority (0) runs before the EffectComposer's frame (priority 1),
+  // Default priority (0) runs before the post pipeline's frame (priority 1),
   // so the feed is ready before the cave is drawn.
   useFrame((state, delta) => {
     if (!enabled || !island.current) return;
@@ -228,13 +231,11 @@ export default function IslandFeed({
     for (const g of others) if (g.current) g.current.visible = false;
     scene.fog = islandFog;
 
-    const previous = gl.getRenderTarget();
-    gl.setRenderTarget(target);
-    // The EffectComposer turns autoClear off, so clear the target ourselves
-    // or each frame is drawn over the last one's color and depth.
-    gl.clear();
-    gl.render(scene, camera);
-    gl.setRenderTarget(previous);
+    const r = gl as unknown as Renderer;
+    const previous = r.getRenderTarget();
+    r.setRenderTarget(target);
+    r.render(scene, camera);
+    r.setRenderTarget(previous);
 
     island.current.visible = islandVisible;
     others.forEach((g, i) => {
