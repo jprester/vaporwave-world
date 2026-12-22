@@ -146,6 +146,10 @@ export default function IslandFeed({
       new RenderTarget(FEED_WIDTH, FEED_HEIGHT, {
         type: HalfFloatType,
         depthBuffer: true,
+        // As many as the main view (Effects.tsx). The pool's water reads the
+        // depth behind it, and three shares one shader between the two views:
+        // with a different count, whichever draws second loses the water.
+        samples: 4,
       }),
     [],
   );
