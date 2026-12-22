@@ -1,6 +1,5 @@
-// The island's sky in TSL (was src/shaders/sky.frag.glsl): a pink horizon
-// band under a lavender-to-periwinkle dome, the striped synthwave sun, and
-// drifting fbm clouds.
+// The island's sky in TSL: a dusky magenta horizon under a slate and mauve
+// dome, drifting fbm clouds, and the striped synthwave sun.
 import { BackSide, MeshBasicNodeMaterial, Vector3 } from "three/webgpu";
 import { tsl, type N } from "../tsl";
 
@@ -17,10 +16,7 @@ const {
   mix,
   normalize,
   positionWorld,
-  pow,
-  sin,
   smoothstep,
-  step,
   uniform,
   vec2,
   vec3,
@@ -63,46 +59,53 @@ export function makeSkyMaterial(sunDirection: Vector3) {
     const dir = normalize(positionWorld);
     const h = dir.y;
 
-    // Saturated pink horizon -> lavender mid -> cool periwinkle top. The cool
-    // zenith is what makes the pink band and the sun read as glowing.
-    let color: N = mix(vec3(0.97, 0.6, 0.76), vec3(0.74, 0.65, 0.81), smoothstep(0, 0.32, h));
-    color = mix(color, vec3(0.47, 0.55, 0.72), smoothstep(0.2, 0.85, h));
+    // Dusk: a magenta band on the horizon, slate blue above it, going mauve
+    // overhead. Kept well under the sun, so that the sun glows.
+    let color: N = mix(vec3(0.41, 0.175, 0.36), vec3(0.265, 0.3, 0.405), smoothstep(0.02, 0.22, h));
+    color = mix(color, vec3(0.31, 0.265, 0.385), smoothstep(0.24, 0.62, h));
 
-    // The retro sun.
+    // FBM clouds, domain-warped so their shapes slowly evolve: a few large
+    // ones, high up, leaving the sun's part of the sky clear.
     const sunDir = normalize(uSunDir);
     const angle = acos(clamp(dot(dir, sunDir), -1, 1));
-    const sunR = 0.144;
-    // A tight pink halo.
-    color = color.add(vec3(0.95, 0.35, 0.75).mul(exp(angle.mul(-8.75))).mul(0.4));
-
-    // 0 at the bottom of the disc, 1 at the top. Neon cyan -> hot core ->
-    // magenta; values over 1 so the bloom picks the disc up.
-    const yNorm = clamp(dir.y.sub(sunDir.y).div(sunR).mul(0.5).add(0.5), 0, 1);
-    let sunColor: N = mix(vec3(0.35, 1.05, 1.25), vec3(1.2, 0.42, 0.85), smoothstep(0, 1, yNorm));
-    // (Squared by hand: pow() of a negative base is undefined on some GPUs.)
-    const fromCore = yNorm.sub(0.55).mul(6.5);
-    const core = exp(fromCore.mul(fromCore).negate());
-    sunColor = sunColor.add(vec3(0.45, 0.35, 0.45).mul(core));
-    // Scan lines in the lower (cyan) half, thinning towards the bottom.
-    const t = float(0.5).sub(yNorm).div(0.5);
-    const wave = sin(yNorm.mul(90));
-    const thresh = float(-1).add(pow(max(t, 0), 1.15).mul(1.95));
-    const scan = smoothstep(thresh.sub(0.06), thresh.add(0.06), wave);
-    const scanMask = mix(float(1), scan, step(yNorm, 0.5));
-    const edge = smoothstep(sunR, sunR * 0.9, angle);
-    color = mix(color, sunColor, scanMask.mul(edge).mul(step(angle, sunR)));
-
-    // FBM clouds, domain-warped so their shapes slowly evolve.
     const uv = dir.xz.div(max(h, 0.05));
-    const p = uv.mul(2.2).add(vec2(uTime.mul(0.06), uTime.mul(0.025)));
-    const warp = vec2(fbm(p.add(vec2(1.7, 9.2)).add(uTime.mul(0.04))), fbm(p.add(vec2(8.3, 2.8)).sub(uTime.mul(0.03))));
-    const cn = fbm(p.add(warp.mul(1.5)));
-    const cloudShape = smoothstep(0.44, 0.6, cn);
-    const hFade = smoothstep(0.02, 0.2, h);
-    const zFade = smoothstep(0.55, 0.85, h).oneMinus();
-    const alpha = cloudShape.mul(hFade).mul(zFade).mul(0.9).mul(step(0.02, h));
-    const cloudCol = mix(vec3(0.88, 0.85, 0.94), vec3(0.98, 0.96, 0.99), clamp(h.mul(2), 0, 1));
-    return mix(color, cloudCol, alpha);
+    const p = uv.mul(0.8).add(vec2(uTime.mul(0.03), uTime.mul(0.0125))).add(vec2(41.7, 9.3));
+    const warp = vec2(fbm(p.add(vec2(1.7, 9.2)).add(uTime.mul(0.02))), fbm(p.add(vec2(8.3, 2.8)).sub(uTime.mul(0.015))));
+    const cn = fbm(p.add(warp.mul(1.1)));
+    const cover = smoothstep(0.43, 0.56, cn);
+    const alpha = cover
+      .mul(smoothstep(0.12, 0.28, h))
+      .mul(smoothstep(0.55, 0.85, h).oneMinus())
+      .mul(smoothstep(0.17, 0.36, angle))
+      .mul(0.92);
+    // Lit through the thin edges, a little darker where they're thick.
+    const cloudCol = mix(vec3(0.43, 0.4, 0.47), vec3(0.6, 0.585, 0.62), smoothstep(0.45, 0.62, cn));
+    color = mix(color, cloudCol, alpha);
+
+    // The retro sun. 0 at the bottom of the disc, 1 at the top.
+    const sunR = 0.144;
+    const yNorm = clamp(dir.y.sub(sunDir.y).div(sunR).mul(0.5).add(0.5), 0, 1);
+    // Its glow: pink above, cyan below, close round the rim and faint far out.
+    const outside = max(angle.sub(sunR), 0);
+    const glow = exp(outside.mul(-26)).mul(0.34).add(exp(outside.mul(-7)).mul(0.06));
+    color = color.add(mix(vec3(0.3, 0.8, 0.9), vec3(1, 0.42, 0.8), smoothstep(0.25, 0.6, yNorm)).mul(glow));
+
+    // Pale rose to hot pink, then neon cyan from just under the middle.
+    // Values over 1 so the bloom picks the disc up.
+    const upper = mix(vec3(1.12, 0.4, 0.98), vec3(1.12, 0.78, 0.86), smoothstep(0.55, 1, yNorm));
+    const lower = mix(vec3(0.42, 1.12, 1.18), vec3(0.55, 1.05, 1.14), smoothstep(0, 0.44, yNorm));
+    const cyan = smoothstep(0.445, 0.435, yNorm);
+    const sunColor = mix(upper, lower, cyan);
+    // Scan lines: wide gaps at the bottom, narrowing upwards and dying out
+    // in the pink.
+    const line = fract(yNorm.mul(22));
+    const gap = mix(0.46, 0.3, smoothstep(0, 0.45, yNorm));
+    const aa = 0.06;
+    const bar = smoothstep(gap, gap.add(aa), line).mul(smoothstep(1, 1 - aa, line));
+    const lines = bar.oneMinus().mul(mix(0.4, 1, cyan)).mul(smoothstep(0.78, 0.45, yNorm));
+    const disc = smoothstep(sunR, sunR - 0.0025, angle);
+    const behind = mix(color, sunColor, 0.32);
+    return mix(color, mix(sunColor, behind, lines), disc);
   });
 
   const material = new MeshBasicNodeMaterial({ side: BackSide, fog: false });

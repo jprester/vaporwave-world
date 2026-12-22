@@ -1,8 +1,9 @@
 import { useEffect, useMemo } from "react";
 import CanvasText from "../CanvasText";
 import { useLoader } from "@react-three/fiber";
-import { Color, MeshPhysicalMaterial, TextureLoader, Vector2 } from "three";
-import { configureRepeatingTexture, TILE_TEXTURE_PATHS } from "../materials";
+import { Color, TextureLoader, Vector2 } from "three";
+import { MeshPhysicalNodeMaterial } from "three/webgpu";
+import { configureRepeatingTexture, darkGrout, TILE_TEXTURE_PATHS } from "../materials";
 import {
   FLOOR_HEIGHT,
   PEDESTAL_CENTER_X,
@@ -21,7 +22,7 @@ export default function PlatoSign() {
   const pedestalMaterial = useMemo(() => {
     const repeatX = PEDESTAL_WIDTH / 6;
     const repeatY = PEDESTAL_HEIGHT / 6;
-    return new MeshPhysicalMaterial({
+    const m = new MeshPhysicalNodeMaterial({
       map: configureRepeatingTexture(colorMap.clone(), repeatX, repeatY, true),
       normalMap: configureRepeatingTexture(normalMap.clone(), repeatX, repeatY),
       roughnessMap: configureRepeatingTexture(
@@ -37,6 +38,8 @@ export default function PlatoSign() {
       clearcoatRoughness: 0.06,
       envMapIntensity: 1.2,
     });
+    m.colorNode = darkGrout();
+    return m;
   }, [colorMap, normalMap, roughnessMap]);
 
   useEffect(
@@ -51,6 +54,7 @@ export default function PlatoSign() {
 
   const pedestalY = FLOOR_HEIGHT + PEDESTAL_HEIGHT / 2;
   const textZ = PEDESTAL_DEPTH / 2 + 0.02;
+  const textY = FLOOR_HEIGHT + PEDESTAL_HEIGHT - 2;
   const neonCore = useMemo(() => new Color(3.2, 0.65, 1.9), []);
 
   return (
@@ -68,7 +72,7 @@ export default function PlatoSign() {
       <CanvasText
         name="plato-text"
         font="/fonts/Italianno-Regular.ttf"
-        position={[0, FLOOR_HEIGHT + 7.6, textZ]}
+        position={[0, textY, textZ]}
         fontSize={1.45}
         lineHeight={0.82}
         letterSpacing={-0.03}
@@ -80,7 +84,7 @@ export default function PlatoSign() {
       </CanvasText>
       <pointLight
         name="neon-sign-glow"
-        position={[0, FLOOR_HEIGHT + 7.6, textZ + 1.1]}
+        position={[0, textY, textZ + 1.1]}
         color="#ff5cb0"
         intensity={2}
         distance={10}

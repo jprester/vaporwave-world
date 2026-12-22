@@ -867,7 +867,6 @@ function HalfSun({ a }: { a: Assets }) {
 // ── The pool ─────────────────────────────────────────────────────────────
 
 function Pool({ a }: { a: Assets }) {
-  const camera = useThree((s) => s.camera);
   // The surface: a planar mirror at the water's level, Fresnel-mixed with
   // the pool seen through it (refracted, the deep end bluer), as in three.js
   // r188's webgpu_demo_hall.
@@ -882,9 +881,9 @@ function Pool({ a }: { a: Assets }) {
       absorb: [0.34, 0.07, 0.05],
       reflect: 1.15,
     });
-    hideWaterFrom(reflection, camera);
+    hideWaterFrom(reflection);
     return { reflection, material };
-  }, [a.waterNormals, camera]);
+  }, [a.waterNormals]);
   useDisposable(water, () => {
     water.material.dispose();
     water.reflection.dispose();
@@ -1361,9 +1360,9 @@ function EastWing({ a }: { a: Assets }) {
     const r = new Mesh(new PlaneGeometry(mirrorW, mirrorH), material);
     r.position.set((C.HALL_OUT + C.HALF_W) / 2, (C.WADE_Y + C.WING_H) / 2, C.NORTH_Z + 0.02);
     r.add(reflection.target);
-    hideWaterFrom(reflection, camera);
+    hideWaterFrom(reflection);
     return { mesh: r, reflection };
-  }, [mirrorW, mirrorH, camera]);
+  }, [mirrorW, mirrorH]);
   const dim = useRef<Mesh>(null);
   useDisposable(mirror, () => {
     mirror.mesh.geometry.dispose();

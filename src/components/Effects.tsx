@@ -14,7 +14,16 @@ import type { WorldId } from "./worldStore";
 // tweakable from the Leva panel in dev, then SMAA. A world can
 // adjust it here (the mall's neon blooms a little wider and its corners are
 // darker).
-const GRADE: Partial<Record<WorldId, { bloom: number; radius: number; vignette: number }>> = {
+interface Grade {
+  bloom: number;
+  radius: number;
+  vignette: number;
+  chroma?: number;
+  grain?: number;
+}
+const GRADE: Partial<Record<WorldId, Grade>> = {
+  // Soft dusk: a wide glow round the sun and the neon, and a clean picture.
+  island: { bloom: 0.8, radius: 0.7, vignette: 0.22, chroma: 0.0008, grain: 0.03 },
   mall: { bloom: 0.75, radius: 0.55, vignette: 0.5 },
   // The courtyard is brightest of all; let the neon and the low sun flare.
   motel: { bloom: 0.9, radius: 0.62, vignette: 0.42 },
@@ -130,11 +139,11 @@ export default function Effects({ world }: { world: WorldId }) {
     post.u.radius.value = grade?.radius ?? effects.bloomRadius;
     post.u.threshold.value = effects.bloomThreshold;
     post.u.smoothing.value = effects.bloomSmoothing;
-    post.u.chroma.value = effects.chromaticOffset;
+    post.u.chroma.value = grade?.chroma ?? effects.chromaticOffset;
     post.u.chromaStart.value = effects.modulationOffset;
     post.u.vignetteOffset.value = effects.vignetteOffset;
     post.u.vignette.value = grade?.vignette ?? effects.vignetteDarkness;
-    post.u.grain.value = effects.noiseOpacity;
+    post.u.grain.value = grade?.grain ?? effects.noiseOpacity;
   }, [post, world, effects]);
 
   useDisposable(post, () => {

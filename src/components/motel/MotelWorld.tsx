@@ -1115,13 +1115,12 @@ function Stair({ a }: { a: Assets }) {
 // surface (the sunset, the motel, the palms in it), Fresnel-mixed with the
 // pool seen through it, refracted and bluer with depth.
 function Water({ a }: { a: Assets }) {
-  const camera = useThree((s) => s.camera);
   const normals = useLoader(TextureLoader, "/textures/waternormals.jpg");
   const water = useMemo(() => {
     const reflection = tsl.reflector({ resolutionScale: 0.6 });
     reflection.target.rotateX(-Math.PI / 2);
     reflection.target.position.set(C.POOL_X, C.WATER_Y, C.POOL_Z);
-    hideWaterFrom(reflection, camera);
+    hideWaterFrom(reflection);
     const { material } = poolWaterMaterial({
       normals,
       reflection,
@@ -1129,7 +1128,7 @@ function Water({ a }: { a: Assets }) {
       absorb: [0.4, 0.09, 0.08],
     });
     return { reflection, material };
-  }, [normals, camera]);
+  }, [normals]);
   useDisposable(water, () => {
     water.material.dispose();
     water.reflection.dispose();
