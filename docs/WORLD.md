@@ -103,7 +103,7 @@ a door back to each, so it's the hub:
 
 | World | Door | Leads to | Where |
 | ----- | ---- | -------- | ----- |
-| island | freestanding door | cave | north edge, right of the sun |
+| island | freestanding door | cave | north edge, left of the sun |
 | island | mall entrance | mall | east edge, between the columns |
 | cave | entrance | island | south wall, by the EXIT sign |
 | cave | STAFF ONLY | stockroom | north wall, right of the screens |
@@ -275,7 +275,7 @@ a door back to each, so it's the hub:
   scene behind the surface and mixes in a `reflector()` by Fresnel; and
   `makeSteam` is a ray-marched volume. Water surfaces that read the
   viewport must be on `WATER_LAYER` (`layers={waterLayers}`), and every
-  reflector must `hideWaterFrom` its camera, or the frame breaks. The
+  reflector must go through `hideWaterFrom`, or the frame breaks. The
   steam reads the viewport's depth, so it's on that layer too.
   `WaterRipples` (`water/ripples.ts`) simulates waves in a 16 m square round
   the player where the Lido can be waded (the flooded wing, the footbath);

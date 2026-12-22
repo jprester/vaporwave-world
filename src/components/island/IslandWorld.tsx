@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useLoader, useThree } from "@react-three/fiber";
+import { useLoader } from "@react-three/fiber";
 import { useWorldFrame } from "../WorldActive";
 import {
   MathUtils,
@@ -40,16 +40,17 @@ import {
 // The island: procedural sky, endless ocean, the tiled platform with its pool,
 // set dressing and the boombox, lit by a low pink sun.
 export default function IslandWorld({ active }: { active: boolean }) {
-  const camera = useThree((s) => s.camera);
 
   const lights = useControls("Lights", {
-    ambientColor: "#e8cad8",
-    ambientIntensity: { value: 1.15, min: 0, max: 5, step: 0.1 },
-    hemiSkyColor: "#b7b6d6",
-    hemiGroundColor: "#e8bccf",
-    hemiIntensity: { value: 1.4, min: 0, max: 5, step: 0.1 },
+    ambientColor: "#b792c4",
+    ambientIntensity: { value: 0.6, min: 0, max: 5, step: 0.1 },
+    hemiSkyColor: "#a9a6cc",
+    hemiGroundColor: "#c08fb4",
+    hemiIntensity: { value: 0.6, min: 0, max: 5, step: 0.1 },
+    fillColor: "#c9a4cc",
+    fillIntensity: { value: 1.5, min: 0, max: 10, step: 0.1 },
     dirColor: "#ff87b3",
-    dirIntensity: { value: 6.2, min: 0, max: 10, step: 0.1 },
+    dirIntensity: { value: 1.6, min: 0, max: 10, step: 0.1 },
   });
 
   const sunDirection = useMemo(() => {
@@ -76,16 +77,16 @@ export default function IslandWorld({ active }: { active: boolean }) {
       resolutionScale: 0.5,
       waterNormals,
       sunDirection: sunDirection.clone(),
-      sunColor: 0xff33aa,
-      waterColor: 0x35c3cf,
-      distortionScale: 2.0,
+      sunColor: 0x59e6e6,
+      waterColor: 0x7596b4,
+      distortionScale: 6,
       fog: true,
     });
     waterObject.rotation.x = -Math.PI / 2;
     // The ocean's mirror must not draw the pool (see poolWater.ts).
-    hideWaterFrom((waterObject as unknown as { _reflector: unknown })._reflector, camera);
+    hideWaterFrom((waterObject as unknown as { _reflector: unknown })._reflector);
     return waterObject;
-  }, [waterNormals, sunDirection, camera]);
+  }, [waterNormals, sunDirection]);
   useDisposable(water, () => {
     water.geometry.dispose();
     water.material.dispose();
@@ -112,6 +113,13 @@ export default function IslandWorld({ active }: { active: boolean }) {
         groundColor={lights.hemiGroundColor}
         intensity={lights.hemiIntensity}
       />
+      {/* The sky behind you: shapes what faces away from the sun. */}
+      <directionalLight
+        name="fill-light"
+        color={lights.fillColor}
+        intensity={lights.fillIntensity}
+        position={[-260, 300, 330]}
+      />
       <directionalLight
         name="directional-light"
         color={lights.dirColor}
@@ -131,6 +139,7 @@ export default function IslandWorld({ active }: { active: boolean }) {
         shadow-camera-top={40}
         shadow-camera-bottom={-40}
         shadow-bias={-0.0005}
+        shadow-normalBias={0.12}
       />
       <FloatingFloor sunDirection={sunDirection} />
       <PlatoSign />

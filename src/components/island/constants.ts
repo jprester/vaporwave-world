@@ -3,13 +3,13 @@
 // and the boombox arrangement (MusicPlayer.tsx).
 
 export const OCEAN_SIZE = 10000;
-export const SUN_ELEVATION = 8;
+export const SUN_ELEVATION = 12.5;
 export const SUN_AZIMUTH = 180;
 
 export const FLOOR_WIDTH = 56;
 export const FLOOR_DEPTH = 50;
 export const FLOOR_HEIGHT = 5.2;
-export const FLOOR_TEXTURE_WORLD_SIZE = 12;
+export const FLOOR_TEXTURE_WORLD_SIZE = 8;
 export const FRAME_THICKNESS = 1.9;
 
 export const POOL_WIDTH = 17;
@@ -28,17 +28,18 @@ export const COLUMN_POSITIONS: [number, number, number][] = [
   [20, FLOOR_HEIGHT, 17],
   [-20, FLOOR_HEIGHT, -19],
   [-20, FLOOR_HEIGHT, -10],
+  [-20, FLOOR_HEIGHT, 0],
   [-20, FLOOR_HEIGHT, 8],
   [-20, FLOOR_HEIGHT, 17],
 ];
 
 export const PEDESTAL_WIDTH = 4.2;
-export const PEDESTAL_HEIGHT = 12.5;
+export const PEDESTAL_HEIGHT = 8.7;
 export const PEDESTAL_DEPTH = 4.2;
-export const PEDESTAL_CENTER_X = -20;
-export const PEDESTAL_CENTER_Z = -2;
+export const PEDESTAL_CENTER_X = -13;
+export const PEDESTAL_CENTER_Z = -13.5;
 
-export const DOOR_X = 6;
+export const DOOR_X = -9;
 export const DOOR_Z = -FLOOR_DEPTH / 2 + 0.5;
 
 // The mall entrance: a glass shop door standing on the east edge, between

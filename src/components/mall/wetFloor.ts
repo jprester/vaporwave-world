@@ -14,14 +14,14 @@ import { useDisposable } from "../useDisposable";
 // while its floor is drawn, so it costs nothing while the mall is away.
 
 export function useFloorReflection(floorY: number): N {
-  const { scene, camera } = useThree();
+  const { scene } = useThree();
   const reflection = useMemo(() => {
     const r = tsl.reflector({ resolutionScale: 0.5, generateMipmaps: true });
     r.target.rotateX(-Math.PI / 2);
     r.target.position.y = floorY;
-    hideWaterFrom(r, camera);
+    hideWaterFrom(r);
     return r;
-  }, [floorY, camera]);
+  }, [floorY]);
   useEffect(() => {
     scene.add(reflection.target);
     return () => {

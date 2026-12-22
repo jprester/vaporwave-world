@@ -45,8 +45,8 @@ export function VaporwaveBust() {
     <primitive
       name="vaporwave-bust"
       object={scene}
-      position={[60, 0, -182]}
-      scale={[2, 2, 2]}
+      position={[86, -19, -182]}
+      scale={[2.9, 2.9, 2.9]}
     />
   );
 }

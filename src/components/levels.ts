@@ -203,7 +203,8 @@ export const ISLAND_LEVEL: Level = {
     // the freestanding doors
     ...ISLAND_DOORS.map(doorFootprint),
   ],
-  spawn: { x: 0, z: FLOOR_DEPTH / 2 - 5, yaw: 0 },
+  // At the pool's edge: the view in docs/screenshots/hero.png.
+  spawn: { x: 0, z: 9, yaw: 0 },
   arrivals: {
     // Just stepped out of the door, facing away from it toward the pool.
     cave: inFrontOf(door(ISLAND_DOORS, "cave"), 3.5),

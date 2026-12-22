@@ -89,11 +89,17 @@ export const WATER_LAYER = 2;
 export const waterLayers = new Layers();
 waterLayers.set(WATER_LAYER);
 
-// Keep water out of a reflector's view from `camera`. Takes a reflector()
-// node, or its base (WaterMesh keeps that as `_reflector`).
-export function hideWaterFrom(reflection: ReflectorNode | N, camera: Camera) {
+// Keep water out of a reflector's view, whichever camera it mirrors (the
+// player's, or Plato TV's). Takes a reflector() node, or its base (WaterMesh
+// keeps that as `_reflector`).
+export function hideWaterFrom(reflection: ReflectorNode | N) {
   const base = (reflection as N).reflector ?? reflection;
-  base.getVirtualCamera(camera).layers.disable(WATER_LAYER);
+  const virtualCamera = base.getVirtualCamera.bind(base);
+  base.getVirtualCamera = (camera: Camera) => {
+    const mirrored = virtualCamera(camera);
+    mirrored.layers.disable(WATER_LAYER);
+    return mirrored;
+  };
 }
 
 export const WAVE_TILE = 6;
@@ -315,6 +321,8 @@ export interface PoolWaterLook {
   clarity?: number;
   reflect?: number;
   refraction?: number;
+  mirror?: number; // reflectance looking straight down; water's is 0.02
+  distort?: number; // how far the waves pull the reflection about
   ripples?: WaterRipples; // someone wading in it
 }
 
@@ -354,7 +362,7 @@ export function poolWaterMaterial(look: PoolWaterLook) {
   let mirrored: N;
   if (look.reflection) {
     const r = look.reflection;
-    r.uvNode = (r.uvNode as N).add(ripple.mul(vec2(0.008, 0.026)));
+    r.uvNode = (r.uvNode as N).add(ripple.mul(vec2(0.008, 0.026)).mul(look.distort ?? 1));
     mirrored = r.rgb;
   } else {
     mirrored = color(new Color(look.sky ?? "#f4c8e4"));
@@ -378,7 +386,7 @@ export function poolWaterMaterial(look: PoolWaterLook) {
 
   // Fresnel split between what passes through and what is mirrored.
   const NdotV = max(dot(normalView, positionViewDirection), 0);
-  const fresnel = float(0.02).add(float(0.98).mul(pow(NdotV.oneMinus(), 5)));
+  const fresnel = float(look.mirror ?? 0.02).add(float(1 - (look.mirror ?? 0.02)).mul(pow(NdotV.oneMinus(), 5)));
 
   material.transparent = true;
   material.depthWrite = false;

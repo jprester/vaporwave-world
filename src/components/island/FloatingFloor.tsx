@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useLoader, useThree } from "@react-three/fiber";
-import { TextureLoader, Vector2, Vector3 } from "three";
+import { BoxGeometry, TextureLoader, Vector2, Vector3 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { MeshPhysicalNodeMaterial, type Renderer } from "three/webgpu";
 import { useWorldFrame } from "../WorldActive";
 import { tsl } from "../tsl";
@@ -10,12 +11,15 @@ import {
   poolCausticsEmissive,
   poolWaterMaterial,
   waterLayers,
+  waterSlope,
   type PoolBounds,
 } from "../water/poolWater";
 import { useDisposable } from "../useDisposable";
 import {
   configureRepeatingTexture,
+  darkGrout,
   disposeTiledMaterial,
+  tileMask,
   TILE_TEXTURE_PATHS,
 } from "../materials";
 import {
@@ -39,7 +43,6 @@ export default function FloatingFloor({ sunDirection }: { sunDirection: Vector3 
   );
   const waterNormals = useLoader(TextureLoader, "/textures/waternormals.jpg");
 
-  const camera = useThree((st) => st.camera);
   const gl = useThree((st) => st.gl) as unknown as Renderer;
 
   // The pool, after three.js r188's webgpu_demo_hall: caustics computed from
@@ -70,22 +73,32 @@ export default function FloatingFloor({ sunDirection }: { sunDirection: Vector3 
   useDisposable(caustics, () => caustics.dispose());
   useWorldFrame(() => caustics.update(gl));
 
-  const poolWater = useMemo(() => {
-    const reflection = tsl.reflector({ resolutionScale: 0.6 });
+  // One mirror for the wet deck and the pool. It lies at the deck's height,
+  // where the columns and the pedestal stand; the water, 45 cm lower and
+  // rippled, gets away with it.
+  const mirror = useMemo(() => {
+    const reflection = tsl.reflector({ resolutionScale: 0.6, bounces: false });
     reflection.target.rotateX(-Math.PI / 2);
-    reflection.target.position.set(POOL_CENTER_X, poolBounds.waterY, POOL_CENTER_Z);
-    hideWaterFrom(reflection, camera);
-    const { material } = poolWaterMaterial({
-      normals: waterNormals,
-      reflection,
-      scatter: "#5ccfd6",
-      absorb: [0.3, 0.06, 0.05],
-    });
-    return { reflection, material };
-  }, [waterNormals, poolBounds, camera]);
+    reflection.target.position.set(POOL_CENTER_X, FLOOR_HEIGHT, POOL_CENTER_Z);
+    hideWaterFrom(reflection);
+    return reflection;
+  }, []);
+  useDisposable(mirror, () => mirror.dispose());
+
+  const poolWater = useMemo(
+    () =>
+      poolWaterMaterial({
+        normals: waterNormals,
+        reflection: mirror.sample(mirror.uvNode),
+        scatter: "#8c86b4",
+        absorb: [0.2, 0.12, 0.06],
+        mirror: 0.38,
+        distort: 4.5,
+      }).material,
+    [waterNormals, mirror],
+  );
   useDisposable(poolWater, () => {
-    poolWater.material.dispose();
-    poolWater.reflection.dispose();
+    poolWater.dispose();
   });
 
   const makeTiledMaterial = (
@@ -133,7 +146,13 @@ export default function FloatingFloor({ sunDirection }: { sunDirection: Vector3 
       clearcoatRoughness: 0.06,
       envMapIntensity: 1.2,
     });
-    if (underwater) m.emissiveNode = poolCausticsEmissive(caustics, poolBounds, { strength: 1.0 });
+    m.colorNode = darkGrout();
+    if (underwater) {
+      // The sun's glint belongs to the water's surface, not the tiles.
+      m.clearcoat = 0;
+      m.specularIntensity = 0;
+    }
+    if (underwater) m.emissiveNode = poolCausticsEmissive(caustics, poolBounds, { color: "#d8b4e0", strength: 0.1 });
     return m;
   };
 
@@ -217,23 +236,52 @@ export default function FloatingFloor({ sunDirection }: { sunDirection: Vector3 
     ],
   );
 
-  const slabMaterials = useMemo(
-    () =>
-      slabs.map((s) => {
-        const [w, , d] = s.size;
-        const [cx, , cz] = s.position;
-        const [offsetX, offsetY] = floorOffset(cx, cz, w, d);
-        return makeTiledMaterial(
-          w,
-          d,
-          FLOOR_TEXTURE_WORLD_SIZE,
-          offsetX,
-          offsetY,
+  // The slabs as one mesh with one material: the mirror hides the material it
+  // is drawn for, and must not see the rest of the deck sampling it.
+  const deckGeometry = useMemo(() => {
+    const parts = slabs.map(({ size, position }) => {
+      const g = new BoxGeometry(size[0], size[1], size[2]);
+      g.translate(position[0], position[1], position[2]);
+      // The tiles from world position, so the grout runs on between slabs.
+      const { position: p, normal: n, uv } = g.attributes;
+      for (let i = 0; i < p.count; i++) {
+        const side = Math.abs(n.getX(i)) > 0.5;
+        const top = Math.abs(n.getY(i)) > 0.5;
+        uv.setXY(
+          i,
+          (side ? p.getZ(i) : p.getX(i)) / FLOOR_TEXTURE_WORLD_SIZE,
+          (top ? -p.getZ(i) : p.getY(i) - FLOOR_HEIGHT) / FLOOR_TEXTURE_WORLD_SIZE,
         );
-      }),
+      }
+      return g;
+    });
+    const merged = mergeGeometries(parts)!;
+    parts.forEach((g) => g.dispose());
+    return merged;
+  }, [slabs]);
+  useDisposable(deckGeometry, () => deckGeometry.dispose());
+
+  // Glazed tile under a film of water: the sky and everything on the deck
+  // mirrored in it, drawn out by small ripples, broken by the grout.
+  const deckMaterial = useMemo(() => {
+    const { dot, float, max, normalWorldGeometry, positionViewDirection, positionWorld, normalView, vec2, vec3 } = tsl;
+    const m = makeTiledMaterial(1, 1, 1);
+    m.clearcoat = 0;
+    m.roughness = 0.6;
+    m.specularIntensity = 0;
+    const ripple = waterSlope(positionWorld.xz.mul(1.6)).mul(vec2(0.003, 0.02));
+    const mirrored = mirror.sample(mirror.uvNode.add(ripple)).rgb;
+    const grazing = max(dot(normalView, positionViewDirection), 0).oneMinus();
+    const k = float(0.45).add(grazing.mul(grazing).mul(0.27));
+    const tile = tileMask();
+    const top = normalWorldGeometry.y.greaterThan(0.5).select(float(1), float(0));
+    const wet = k.mul(tile).mul(top).toVar();
+    m.colorNode = darkGrout().mul(wet.mul(0.9).oneMinus());
+    // Cooler than the sky: it's the slate overhead that ripples pick up.
+    m.emissiveNode = mirrored.mul(vec3(0.86, 1, 0.96)).mul(wet);
+    return m;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [slabs, colorMap, normalMap, roughnessMap],
-  );
+  }, [colorMap, normalMap, roughnessMap, mirror]);
 
   const poolFloorMaterial = useMemo(() => {
     const [offsetX, offsetY] = floorOffset(
@@ -302,14 +350,14 @@ export default function FloatingFloor({ sunDirection }: { sunDirection: Vector3 
 
   useEffect(
     () => () => {
-      slabMaterials.forEach(disposeTiledMaterial);
+      disposeTiledMaterial(deckMaterial);
       disposeTiledMaterial(poolFloorMaterial);
       disposeTiledMaterial(poolWallMaterials.nsFront);
       disposeTiledMaterial(poolWallMaterials.nsBack);
       disposeTiledMaterial(poolWallMaterials.ewEast);
       disposeTiledMaterial(poolWallMaterials.ewWest);
     },
-    [slabMaterials, poolFloorMaterial, poolWallMaterials],
+    [deckMaterial, poolFloorMaterial, poolWallMaterials],
   );
 
   const wallCenterY = poolFloorTopY + POOL_RECESS / 2;
@@ -317,18 +365,14 @@ export default function FloatingFloor({ sunDirection }: { sunDirection: Vector3 
 
   return (
     <group name="floating-floor">
-      {slabs.map((slab, i) => (
-        <mesh
-          key={slab.key}
-          name={`floor-slab-${slab.key}`}
-          position={slab.position as unknown as [number, number, number]}
-          material={slabMaterials[i]}
-          receiveShadow>
-          <boxGeometry
-            args={slab.size as unknown as [number, number, number]}
-          />
-        </mesh>
-      ))}
+      {/* Always drawn: it is what updates the mirror the pool shares. */}
+      <mesh
+        name="deck"
+        geometry={deckGeometry}
+        material={deckMaterial}
+        frustumCulled={false}
+        receiveShadow
+      />
       <mesh
         name="pool-floor"
         position={[POOL_CENTER_X, poolFloorCenterY, POOL_CENTER_Z]}
@@ -363,12 +407,12 @@ export default function FloatingFloor({ sunDirection }: { sunDirection: Vector3 
         material={poolWallMaterials.ewWest}>
         <planeGeometry args={[POOL_DEPTH, POOL_RECESS]} />
       </mesh>
-      <primitive object={poolWater.reflection.target} />
+      <primitive object={mirror.target} />
       <mesh
         name="pool-water"
         position={[POOL_CENTER_X, poolWaterY, POOL_CENTER_Z]}
         rotation={[-Math.PI / 2, 0, 0]}
-        material={poolWater.material}
+        material={poolWater}
         layers={waterLayers}>
         <planeGeometry args={[POOL_WIDTH - 0.05, POOL_DEPTH - 0.05]} />
       </mesh>

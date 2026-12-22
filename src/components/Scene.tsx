@@ -155,7 +155,7 @@ function WorldSlot({
 // as the sky shader's pink horizon band. This makes the distant
 // ocean melt into the horizon instead of ending in a hard teal edge.
 const FOG: Record<WorldId, Fog> = {
-  island: new Fog(0xefb9d4, 80, 900),
+  island: new Fog(0xa07a9f, 150, 2600),
   cave: new Fog(0x160e1c, 9, 46),
   stockroom: new Fog(0x0d0c14, 18, 66),
   // Night air, blue-black, deepening down the length of the atrium.

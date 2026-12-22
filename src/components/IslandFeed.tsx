@@ -56,8 +56,8 @@ const PROGRAM: (Shot | StandBy)[] = [
   },
   {
     kind: "shot",
-    position: [-11, 11, 9],
-    lookAt: [-20, 20, -2],
+    position: [-6, 9.5, -3.5],
+    lookAt: [-13, 16, -13.5],
     drift: [0.25, 0.05, 0],
     caption: "She has been waving for 2,000 years",
     seconds: 7,
@@ -65,7 +65,7 @@ const PROGRAM: (Shot | StandBy)[] = [
   {
     kind: "shot",
     position: [24, 7.5, -22],
-    lookAt: [60, 18, -182],
+    lookAt: [86, 24, -182],
     drift: [-0.3, 0, 0],
     caption: "Helios, waist-deep",
     seconds: 7,
@@ -88,8 +88,8 @@ const PROGRAM: (Shot | StandBy)[] = [
   },
   {
     kind: "shot",
-    position: [6, 6.9, -13],
-    lookAt: [6, 7.2, -24.5],
+    position: [-8, 6.9, -13],
+    lookAt: [-9, 7.2, -24.5],
     drift: [0, 0, -0.25],
     caption: "The door is still open",
     seconds: 7,
