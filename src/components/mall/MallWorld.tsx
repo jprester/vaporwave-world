@@ -6,15 +6,15 @@ import {
   DoubleSide,
   InstancedMesh,
   Material,
-  Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
-  ShaderMaterial,
   Shape,
   Vector3,
   type Texture,
 } from "three";
+import { MeshBasicNodeMaterial } from "three/webgpu";
+import { tsl, type N } from "../tsl";
 import DoorTrigger from "../DoorTrigger";
 import type { FeedTextures } from "../IslandFeed";
 import { MODEL } from "../stockroom/models";
@@ -103,7 +103,7 @@ export default function MallWorld({
         shadow-normalBias={0.03}
       />
       <NightSky />
-      <ConcourseFloor active={active} />
+      <ConcourseFloor />
       <Galleries />
       <Balustrades />
       <Shell />
@@ -140,41 +140,33 @@ function useMaterials<T extends Record<string, Material>>(make: () => T): T {
 // ── The night ──────────────────────────────────────────────────────────────
 
 function NightSky() {
-  const material = useMemo(
-    () =>
-      new ShaderMaterial({
-        side: BackSide,
-        depthWrite: false,
-        uniforms: { uMoon: { value: MOON_DIR } },
-        vertexShader: /* glsl */ `
-          varying vec3 vDir;
-          void main() {
-            vDir = normalize(position);
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          }`,
-        fragmentShader: /* glsl */ `
-          uniform vec3 uMoon;
-          varying vec3 vDir;
-          float hash(vec3 p) {
-            p = fract(p * 0.3183099 + 0.1);
-            p *= 17.0;
-            return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-          }
-          void main() {
-            vec3 d = normalize(vDir);
-            float h = clamp(d.y, 0.0, 1.0);
-            vec3 col = mix(vec3(0.045, 0.055, 0.15), vec3(0.006, 0.008, 0.03), pow(h, 0.55));
-            float s = hash(floor(d * 260.0));
-            col += step(0.9975, s) * smoothstep(0.05, 0.3, h) * (0.4 + 0.8 * fract(s * 91.0)) * vec3(0.85, 0.9, 1.1);
-            float md = dot(d, uMoon);
-            col += smoothstep(0.99978, 0.99984, md) * vec3(2.6, 2.6, 2.4);
-            col += pow(max(md, 0.0), 900.0) * vec3(0.35, 0.4, 0.6);
-            col += pow(max(md, 0.0), 30.0) * vec3(0.03, 0.04, 0.08);
-            gl_FragColor = vec4(col, 1.0);
-          }`,
-      }),
-    [],
-  );
+  const material = useMemo(() => {
+    const { Fn, clamp, dot, floor, fract, max, mix, normalize, positionLocal, pow, smoothstep, step, vec3 } = tsl;
+    const moon = vec3(MOON_DIR.x, MOON_DIR.y, MOON_DIR.z);
+    const hash = Fn(([q]: [N]) => {
+      let p = fract(q.mul(0.3183099).add(0.1));
+      p = p.mul(17);
+      return fract(p.x.mul(p.y).mul(p.z).mul(p.x.add(p.y).add(p.z)));
+    });
+    const m = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false });
+    m.colorNode = Fn(() => {
+      const d = normalize(positionLocal);
+      const h = clamp(d.y, 0, 1);
+      let col = mix(vec3(0.045, 0.055, 0.15), vec3(0.006, 0.008, 0.03), pow(h, 0.55));
+      const s = hash(floor(d.mul(260)));
+      col = col.add(
+        vec3(0.85, 0.9, 1.1)
+          .mul(step(0.9975, s))
+          .mul(smoothstep(0.05, 0.3, h))
+          .mul(fract(s.mul(91)).mul(0.8).add(0.4)),
+      );
+      const md = dot(d, moon);
+      col = col.add(vec3(2.6, 2.6, 2.4).mul(smoothstep(0.99978, 0.99984, md)));
+      col = col.add(vec3(0.35, 0.4, 0.6).mul(pow(max(md, 0), 900)));
+      return col.add(vec3(0.03, 0.04, 0.08).mul(pow(max(md, 0), 30)));
+    })();
+    return m;
+  }, []);
   useEffect(() => () => material.dispose(), [material]);
   return (
     <mesh material={material} renderOrder={-1}>
@@ -185,9 +177,8 @@ function NightSky() {
 
 // ── Floors ─────────────────────────────────────────────────────────────────
 
-function ConcourseFloor({ active }: { active: boolean }) {
-  const floor = useRef<Mesh>(null);
-  const reflection = useFloorReflection(floor, 0, active);
+function ConcourseFloor() {
+  const reflection = useFloorReflection(0);
   const material = useMemo(
     () =>
       makeWetFloorMaterial(
@@ -207,7 +198,6 @@ function ConcourseFloor({ active }: { active: boolean }) {
   );
   return (
     <mesh
-      ref={floor}
       name="concourse-floor"
       rotation={[-Math.PI / 2, 0, 0]}
       material={material}

@@ -1,21 +1,20 @@
-import { useEffect, useMemo, useRef } from "react";
-import { useLoader } from "@react-three/fiber";
+import { useMemo } from "react";
+import { useLoader, useThree } from "@react-three/fiber";
 import { useWorldFrame } from "../WorldActive";
 import {
-  BackSide,
   MathUtils,
   Mesh,
   PlaneGeometry,
-  RawShaderMaterial,
   RepeatWrapping,
   SphereGeometry,
   TextureLoader,
   Vector3,
 } from "three";
-import { Water } from "three/examples/jsm/objects/Water.js";
+import { WaterMesh } from "three/examples/jsm/objects/WaterMesh.js";
 import { useControls } from "leva";
-import skyVertexShader from "../../shaders/sky.vert.glsl";
-import skyFragmentShader from "../../shaders/sky.frag.glsl";
+import { makeSkyMaterial } from "./skyMaterial";
+import { hideWaterFrom } from "../water/poolWater";
+import { useDisposable } from "../useDisposable";
 import DoorTrigger from "../DoorTrigger";
 import MallDoor from "../mall/MallDoor";
 import MusicPlayer from "../MusicPlayer";
@@ -41,7 +40,7 @@ import {
 // The island: procedural sky, endless ocean, the tiled platform with its pool,
 // set dressing and the boombox, lit by a low pink sun.
 export default function IslandWorld({ active }: { active: boolean }) {
-  const waterRef = useRef<Water>(null);
+  const camera = useThree((s) => s.camera);
 
   const lights = useControls("Lights", {
     ambientColor: "#e8cad8",
@@ -60,23 +59,11 @@ export default function IslandWorld({ active }: { active: boolean }) {
   }, []);
   const waterNormals = useLoader(TextureLoader, "/textures/waternormals.jpg");
 
-  const skyMaterial = useMemo(
-    () =>
-      new RawShaderMaterial({
-        vertexShader: skyVertexShader,
-        fragmentShader: skyFragmentShader,
-        side: BackSide,
-        uniforms: {
-          uSunDir: { value: sunDirection.clone() },
-          uTime: { value: 0 },
-        },
-      }),
-    [sunDirection],
-  );
+  const sky = useMemo(() => makeSkyMaterial(sunDirection), [sunDirection]);
 
   const skyMesh = useMemo(
-    () => new Mesh(new SphereGeometry(OCEAN_SIZE, 32, 32), skyMaterial),
-    [skyMaterial],
+    () => new Mesh(new SphereGeometry(OCEAN_SIZE, 32, 32), sky.material),
+    [sky],
   );
 
   const water = useMemo(() => {
@@ -84,39 +71,36 @@ export default function IslandWorld({ active }: { active: boolean }) {
     waterNormals.wrapT = RepeatWrapping;
     waterNormals.needsUpdate = true;
 
-    const waterObject = new Water(new PlaneGeometry(OCEAN_SIZE, OCEAN_SIZE), {
-      textureWidth: 512,
-      textureHeight: 512,
+    // The node-based Water (three r188's WaterMesh), same look as before.
+    const waterObject = new WaterMesh(new PlaneGeometry(OCEAN_SIZE, OCEAN_SIZE), {
+      resolutionScale: 0.5,
       waterNormals,
-      sunDirection: new Vector3(),
+      sunDirection: sunDirection.clone(),
       sunColor: 0xff33aa,
       waterColor: 0x35c3cf,
       distortionScale: 2.0,
       fog: true,
     });
-
     waterObject.rotation.x = -Math.PI / 2;
-
+    // The ocean's mirror must not draw the pool (see poolWater.ts).
+    hideWaterFrom((waterObject as unknown as { _reflector: unknown })._reflector, camera);
     return waterObject;
-  }, [waterNormals]);
+  }, [waterNormals, sunDirection, camera]);
+  useDisposable(water, () => {
+    water.geometry.dispose();
+    water.material.dispose();
+    (water as unknown as { _reflector: { dispose(): void } })._reflector.dispose();
+  });
+  useDisposable(sky, () => sky.material.dispose());
 
-  useEffect(() => {
-    water.material.uniforms.sunDirection.value.copy(sunDirection);
-    skyMaterial.uniforms.uSunDir.value.copy(sunDirection);
-  }, [skyMaterial, sunDirection, water]);
-
-  useWorldFrame((state, delta) => {
-    const waterObject = waterRef.current;
-    if (waterObject) {
-      waterObject.material.uniforms.time.value += delta;
-    }
-    skyMaterial.uniforms.uTime.value = state.clock.getElapsedTime();
+  useWorldFrame((state) => {
+    sky.uTime.value = state.clock.getElapsedTime();
   });
 
   return (
     <group name="island-world">
       <primitive object={skyMesh} />
-      <primitive ref={waterRef} object={water} />
+      <primitive object={water} />
       <ambientLight
         name="ambient-light"
         color={lights.ambientColor}

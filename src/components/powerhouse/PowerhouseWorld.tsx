@@ -10,11 +10,12 @@ import {
   MeshStandardMaterial,
   Object3D,
   PointLight,
-  ShaderMaterial,
   SpotLight,
   type Material,
   type Texture,
 } from "three";
+import { MeshBasicNodeMaterial } from "three/webgpu";
+import { tsl, type N } from "../tsl";
 import DoorTrigger from "../DoorTrigger";
 import type { FeedTextures } from "../IslandFeed";
 import { markWorldReady } from "../worldStore";
@@ -234,62 +235,46 @@ function useAssets() {
 // The fire behind the glass: rising, folding flame in gold and orange, hot
 // enough to bloom. A small shader, no textures.
 function makeFireMaterial() {
-  return new ShaderMaterial({
-    uniforms: { uTime: { value: 0 } },
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform float uTime;
-      varying vec2 vUv;
-      float hash(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-      }
-      float noise(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(
-          mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
-          f.y);
-      }
-      float fbm(vec2 p) {
-        float v = 0.0;
-        float a = 0.5;
-        for (int i = 0; i < 5; i++) {
-          v += a * noise(p);
-          p *= 2.03;
-          a *= 0.5;
-        }
-        return v;
-      }
-      void main() {
-        vec2 p = vUv;
-        float t = uTime;
-        vec2 q = vec2(p.x * 3.0, p.y * 2.2 - t * 1.4);
-        float n = fbm(q + fbm(q * 1.7 + vec2(0.0, -t * 0.6)));
-        // Flames rise from a bed of embers at the bottom.
-        float shape = n * 1.35 - p.y * 0.95 + 0.25;
-        float flame = smoothstep(0.05, 0.75, shape);
-        vec3 ember = vec3(0.45, 0.06, 0.02);
-        vec3 orange = vec3(2.6, 0.75, 0.12);
-        vec3 gold = vec3(3.6, 2.1, 0.6);
-        vec3 col = mix(ember, orange, flame);
-        col = mix(col, gold, smoothstep(0.55, 1.0, shape));
-        // Soot on the glass toward the rim.
-        float r = length(p - 0.5) * 2.0;
-        col *= 1.0 - smoothstep(0.75, 1.0, r) * 0.6;
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `,
-    toneMapped: false,
-    fog: false,
+  const { Fn, dot, float, floor, fract, length, mix, sin, smoothstep, uniform, uv, vec2, vec3 } = tsl;
+  const uTime = uniform(0);
+  const hash = Fn(([p]: [N]) => fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453)));
+  const noise = Fn(([p]: [N]) => {
+    const i = floor(p);
+    let f = fract(p);
+    f = f.mul(f).mul(f.mul(-2).add(3));
+    return mix(
+      mix(hash(i), hash(i.add(vec2(1, 0))), f.x),
+      mix(hash(i.add(vec2(0, 1))), hash(i.add(vec2(1, 1))), f.x),
+      f.y,
+    );
   });
+  const fbm = Fn(([q]: [N]) => {
+    let p = q;
+    let v: N = float(0);
+    let a = 0.5;
+    for (let i = 0; i < 5; i++) {
+      v = v.add(noise(p).mul(a));
+      p = p.mul(2.03);
+      a *= 0.5;
+    }
+    return v;
+  });
+  const material = new MeshBasicNodeMaterial({ toneMapped: false, fog: false });
+  material.colorNode = Fn(() => {
+    const p = uv();
+    const t = uTime;
+    const q = vec2(p.x.mul(3), p.y.mul(2.2).sub(t.mul(1.4)));
+    const n = fbm(q.add(fbm(q.mul(1.7).add(vec2(0, t.mul(-0.6))))));
+    // Flames rise from a bed of embers at the bottom.
+    const shape = n.mul(1.35).sub(p.y.mul(0.95)).add(0.25);
+    const flame = smoothstep(0.05, 0.75, shape);
+    let col = mix(vec3(0.45, 0.06, 0.02), vec3(2.6, 0.75, 0.12), flame);
+    col = mix(col, vec3(3.6, 2.1, 0.6), smoothstep(0.55, 1, shape));
+    // Soot on the glass toward the rim.
+    const r = length(p.sub(0.5)).mul(2);
+    return col.mul(smoothstep(0.75, 1, r).mul(-0.6).add(1));
+  })();
+  return Object.assign(material, { uniforms: { uTime } });
 }
 
 // ── The building ──────────────────────────────────────────────────────────

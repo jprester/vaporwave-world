@@ -11,7 +11,9 @@ import {
 import type { ComponentType, RefObject } from "react";
 import { useThree } from "@react-three/fiber";
 import { Fog, Group, PerspectiveCamera } from "three";
+import type { WebGPURenderer } from "three/webgpu";
 import Effects from "./Effects";
+import { WaterClock } from "./water/WaterClock";
 import IslandFeed, { type FeedTextures } from "./IslandFeed";
 import IslandWorld from "./island/IslandWorld";
 import {
@@ -102,12 +104,21 @@ interface WorldSlotProps {
   config: WorldSlotConfig;
   groupRef: RefObject<Group | null>;
   visible: boolean;
-  active: boolean;
+  active: boolean; // the player is in it
+  animated: boolean; // its useWorldFrame callbacks run
   wanted: boolean;
   feed: FeedTextures | null;
 }
 
-function WorldSlot({ config, groupRef, visible, active, wanted, feed }: WorldSlotProps) {
+function WorldSlot({
+  config,
+  groupRef,
+  visible,
+  active,
+  animated,
+  wanted,
+  feed,
+}: WorldSlotProps) {
   const mounted = useLazyMount(wanted);
   const { id, Component, lazy: isLazy, boundary, feed: hasFeed } = config;
 
@@ -129,7 +140,7 @@ function WorldSlot({ config, groupRef, visible, active, wanted, feed }: WorldSlo
 
   return (
     <group ref={groupRef} visible={visible}>
-      <WorldActiveProvider active={active}>{content}</WorldActiveProvider>
+      <WorldActiveProvider active={animated}>{content}</WorldActiveProvider>
     </group>
   );
 }
@@ -223,6 +234,7 @@ export default function Scene() {
   }, []);
 
   const [feed, setFeed] = useState<FeedTextures | null>(null);
+  const feedOn = WATCHES_TV.has(world) || WATCHES_TV.has(destination);
   const onFeedTextures = useCallback((t: FeedTextures) => setFeed(t), []);
 
   useEffect(() => {
@@ -264,24 +276,29 @@ export default function Scene() {
 
     window.travel = travel;
     window.qa_doors = () => JSON.stringify(LEVELS[getSnapshot().world].doors);
-    // Draw calls and triangles over one whole frame (every composer pass),
+    // Draw calls and triangles over one whole frame (every pass),
     // plus the GPU memory counts.
     window.qa_renderInfo = async () => {
       const frame = () =>
         new Promise<void>((r) => window.requestAnimationFrame(() => r()));
       await frame();
-      gl.info.autoReset = false;
-      gl.info.reset();
+      // R3F types `gl` as a WebGLRenderer; WebGPURenderer's counters differ
+      // (its render.calls counts render passes since startup).
+      const { info: stats } = gl as unknown as WebGPURenderer;
+      stats.autoReset = false;
+      stats.reset();
       await frame();
       const info = {
-        calls: gl.info.render.calls,
-        triangles: gl.info.render.triangles,
-        lines: gl.info.render.lines,
-        geometries: gl.info.memory.geometries,
-        textures: gl.info.memory.textures,
-        programs: gl.info.programs?.length ?? 0,
+        calls: stats.render.drawCalls,
+        passes: stats.render.frameCalls,
+        triangles: stats.render.triangles,
+        lines: stats.render.lines,
+        geometries: stats.memory.geometries,
+        textures: stats.memory.textures,
+        renderTargets: stats.memory.renderTargets,
+        programs: stats.memory.programs,
       };
-      gl.info.autoReset = true;
+      stats.autoReset = true;
       return JSON.stringify(info);
     };
   }, [gl, playerSnapshot]);
@@ -300,6 +317,10 @@ export default function Scene() {
           groupRef={groupRefs[config.id]}
           visible={world === config.id}
           active={activeWorld === config.id}
+          // On Plato TV the island is on air, so it keeps moving.
+          animated={
+            activeWorld === config.id || (config.id === "island" && feedOn)
+          }
           wanted={
             world === config.id ||
             destination === config.id ||
@@ -309,12 +330,13 @@ export default function Scene() {
         />
       ))}
       <IslandFeed
-        enabled={WATCHES_TV.has(world) || WATCHES_TV.has(destination)}
+        enabled={feedOn}
         island={groupRefs.island}
         others={otherRefs}
         islandFog={FOG.island}
         onTextures={onFeedTextures}
       />
+      <WaterClock />
       <Effects world={world} />
     </>
   );

@@ -3,9 +3,9 @@ import { useProgress } from "@react-three/drei";
 
 // Palette lifted straight from the scene so the loading screen matches what
 // loads behind it:
-//   sky gradient  → src/shaders/sky.frag.glsl (skyTop / skyMid / skyHorizon)
+//   sky gradient  → src/components/island/skyMaterial.ts (skyTop / skyMid / skyHorizon)
 //   neon pinks    → Scene.tsx (outlineColor #ff7cc8, neon text #ff5cb0, dir light #ff6ea5)
-//   sun magenta / cyan rim → sky.frag.glsl sun colors
+//   sun magenta / cyan rim → skyMaterial.ts sun colors
 const SKY_TOP = "#788cb8";
 const SKY_MID = "#bda6cf";
 const SKY_HORIZON = "#f799c2";

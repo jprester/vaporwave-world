@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useLoader, useThree } from "@react-three/fiber";
 import { useWorldFrame } from "../WorldActive";
 import {
@@ -22,9 +22,7 @@ import {
   Object3D,
   Path,
   PlaneGeometry,
-  PMREMGenerator,
   RepeatWrapping,
-  ShaderMaterial,
   Shape,
   SRGBColorSpace,
   TextureLoader,
@@ -35,8 +33,24 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { Water } from "three/examples/jsm/objects/Water.js";
-import { Reflector } from "three/examples/jsm/objects/Reflector.js";
+import {
+  MeshBasicNodeMaterial,
+  MeshPhysicalNodeMaterial,
+  PMREMGenerator,
+  type Renderer,
+} from "three/webgpu";
+import { tsl, type N } from "../tsl";
+import {
+  PoolCaustics,
+  poolCausticsEmissive,
+  poolWaterMaterial,
+  type PoolBounds,
+  hideWaterFrom,
+  waterLayers,
+} from "../water/poolWater";
+import { WaterRipples } from "../water/ripples";
+import { makeSteam } from "../water/steam";
+import { PLAYER_EYE_HEIGHT } from "../player/usePlayerController";
 import DoorTrigger from "../DoorTrigger";
 import { markWorldReady } from "../worldStore";
 import { TILE_TEXTURE_PATHS } from "../materials";
@@ -63,6 +77,7 @@ import {
   makeSkyTexture,
   makeStripeTexture,
 } from "./textures";
+import { useDisposable } from "../useDisposable";
 
 // QA hook: ?freeze=1 holds the water, the floats and the drip still, so the
 // flicker-diff tool can isolate geometry.
@@ -290,9 +305,54 @@ function crop(t: Texture, from: number, size: number) {
   return t;
 }
 
+// The long pool, and the flooded floors (the east wing, the footbath).
+const POOL: PoolBounds = {
+  waterY: C.WATER_Y,
+  floorY: C.POOL_BOTTOM,
+  minX: -C.POOL_X,
+  maxX: C.POOL_X,
+  minZ: C.POOL_Z0,
+  maxZ: C.POOL_Z1,
+};
+// Where you can wade: the east wing, round its piers, and the footbath.
+function inWadeWater(x: number, z: number) {
+  const wing = x > C.HALL_OUT && x < C.HALF_W && z > C.NORTH_Z && z < C.HALL_S;
+  const bath = Math.abs(x) < C.FOOTBATH_X && z > C.FOOTBATH_Z0 && z < C.FOOTBATH_Z1;
+  return wing || bath;
+}
+
+// The same for the ripples' shader, less the piers: 1 in the water, else 0.
+function isWadeWater(p: N): N {
+  const { x, y: z } = p;
+  const between = (v: N, lo: number, hi: number): N => v.greaterThan(lo).and(v.lessThan(hi));
+  const zs = C.PIER_ZS;
+  const gap = zs[1] - zs[0];
+  const h = C.PIER / 2;
+  const inRow = between(z, zs[0] - h, zs[zs.length - 1] + h).and(
+    z.sub(zs[0] - gap / 2).mod(gap).sub(gap / 2).abs().lessThan(h),
+  );
+  const inColumn = C.PIER_XS.map((px) => between(x, px - h, px + h)).reduce((a, b) => a.or(b));
+  const wing = between(x, C.HALL_OUT, C.HALF_W)
+    .and(between(z, C.NORTH_Z, C.HALL_S))
+    .and(inRow.and(inColumn).not());
+  const bath = between(x, -C.FOOTBATH_X, C.FOOTBATH_X).and(between(z, C.FOOTBATH_Z0, C.FOOTBATH_Z1));
+  return wing.or(bath).select(tsl.float(1), tsl.float(0));
+}
+
+const WADE: PoolBounds = {
+  waterY: C.WADE_WATER_Y,
+  floorY: C.WADE_Y,
+  minX: 0,
+  maxX: 0,
+  minZ: 0,
+  maxZ: 0,
+  anywhere: true,
+};
+
 function useAssets() {
   const [colorMap, normalMap, roughMap] = useLoader(TextureLoader, TILE_TEXTURE_PATHS);
-  const gl = useThree((s) => s.gl);
+  const waterNormals = useLoader(TextureLoader, "/textures/waternormals.jpg");
+  const gl = useThree((s) => s.gl) as unknown as Renderer;
   const assets = useMemo(() => {
     // The island's tile maps are cached and shared; take clones (they share
     // the images) and set them up for world-space UVs.
@@ -311,15 +371,28 @@ function useAssets() {
       roughnessMap: prep(roughMap, false),
     };
     const pmrem = new PMREMGenerator(gl);
+    // The light under the water: the ceiling's sky, a little towards the
+    // half sun at the north end. Caustics are computed from the same waves
+    // that move the surface (three.js r188, webgpu_demo_hall).
+    const skylight = new Vector3(0.12, 1, -0.4);
+    const caustics = new PoolCaustics({ depth: C.WATER_Y - C.POOL_BOTTOM, sun: skylight, intensity: 2.6 });
+    const wadeCaustics = new PoolCaustics({
+      depth: C.WADE_WATER_Y - C.WADE_Y,
+      sun: skylight,
+      resolution: 256,
+      grid: 128,
+      intensity: 2.5,
+      refraction: 0.06,
+    });
+    const ripples = new WaterRipples(isWadeWater);
     const room = new RoomEnvironment();
     const env = pmrem.fromScene(room, 0.04).texture;
     room.dispose();
     pmrem.dispose();
 
     const tile = Object.fromEntries(
-      (Object.keys(TINTS) as Tint[]).map((k) => [
-        k,
-        new MeshPhysicalMaterial({
+      (Object.keys(TINTS) as Tint[]).map((k) => {
+        const m = new MeshPhysicalNodeMaterial({
           ...tileMaps,
           color: TINTS[k],
           roughness: 1,
@@ -330,9 +403,13 @@ function useAssets() {
           clearcoatRoughness: 0.32,
           envMap: env,
           envMapIntensity: 0.24,
-        }),
-      ]),
-    ) as Record<Tint, MeshPhysicalMaterial>;
+        });
+        // What lies under the water is lit by the caustics.
+        if (k === "pool") m.emissiveNode = poolCausticsEmissive(caustics, POOL, { strength: 0.6 });
+        if (k === "wade") m.emissiveNode = poolCausticsEmissive(wadeCaustics, WADE, { strength: 0.3, ripples });
+        return [k, m];
+      }),
+    ) as Record<Tint, MeshPhysicalNodeMaterial>;
 
     const textures = {
       sun: makeHalfSunTexture(),
@@ -479,8 +556,16 @@ function useAssets() {
       dimMirror: std({ color: "#b9cdd2", metalness: 0.9, roughness: 0.22, envMap: env, envMapIntensity: 1 }),
     };
 
-    const wade = makeWaterMaterial({ color: [0.55, 0.92, 0.9], alpha: 0.32 });
-    const caustics = makeCausticsMaterial();
+    // Shallow water: clear, a pastel sky in it at a glance, and the tiles
+    // under it tinted only a little.
+    const wade = poolWaterMaterial({
+      normals: waterNormals,
+      sky: "#ffd2ec",
+      scatter: "#8ff0e6",
+      absorb: [1.4, 0.3, 0.22],
+      reflect: 0.85,
+      ripples,
+    }).material;
 
     const all: { dispose: () => void }[] = [
       ...Object.values(tileMaps),
@@ -489,108 +574,31 @@ function useAssets() {
       ...Object.values(mats),
       wade,
       caustics,
+      wadeCaustics,
+      ripples,
     ];
-    return { mats, wade, caustics, all };
-  }, [colorMap, normalMap, roughMap, gl]);
+    return { mats, wade, caustics, wadeCaustics, ripples, waterNormals, all };
+  }, [colorMap, normalMap, roughMap, waterNormals, gl]);
 
-  useEffect(
-    () => () => {
+  useDisposable(assets, () => {
       for (const item of assets.all) item.dispose();
-    },
-    [assets],
-  );
+    });
 
-  useWorldFrame((_, delta) => {
+  // The caustics follow the waves; redraw them only while the Lido is
+  // where the player is.
+  useWorldFrame(({ camera }, delta) => {
+    assets.caustics.update(gl);
+    assets.wadeCaustics.update(gl);
     if (FREEZE) return;
-    assets.wade.uniforms.uTime.value += delta;
-    assets.caustics.uniforms.uTime.value += delta;
+    const { x, y, z } = camera.position;
+    const inWater = y - PLAYER_EYE_HEIGHT < C.WADE_WATER_Y && inWadeWater(x, z);
+    assets.ripples.update(gl, { x, z, inWater }, delta);
   });
 
   return assets;
 }
 
 type Assets = ReturnType<typeof useAssets>;
-
-// ── Water and caustics ───────────────────────────────────────────────────
-
-// The usual tiling caustic: a few iterations of warped sines, sharpened.
-const CAUSTIC_GLSL = /* glsl */ `
-  float caustic(vec2 uv, float time) {
-    vec2 p = mod(uv * 6.28318, 6.28318) - 250.0;
-    vec2 i = p;
-    float c = 1.0;
-    float inten = 0.005;
-    for (int n = 0; n < 4; n++) {
-      float t = time * (1.0 - (3.5 / float(n + 1)));
-      i = p + vec2(cos(t - i.x) + sin(t + i.y), sin(t - i.y) + cos(t + i.x));
-      c += 1.0 / length(vec2(p.x / (sin(i.x + t) / inten), p.y / (cos(i.y + t) / inten)));
-    }
-    c /= 4.0;
-    c = 1.17 - pow(c, 1.4);
-    return clamp(pow(abs(c), 8.0), 0.0, 1.0);
-  }
-`;
-
-const WORLD_VERT = /* glsl */ `
-  varying vec3 vWorld;
-  void main() {
-    vec4 w = modelMatrix * vec4(position, 1.0);
-    vWorld = w.xyz;
-    gl_Position = projectionMatrix * viewMatrix * w;
-  }
-`;
-
-// Shallow water: see-through, aqua, caustics dancing on the tiles under it,
-// and a pink sky in it at a glancing angle.
-function makeWaterMaterial({ color, alpha }: { color: Vec3; alpha: number }) {
-  return new ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    uniforms: {
-      uTime: { value: 0 },
-      uColor: { value: new Color(...color) },
-      uAlpha: { value: alpha },
-    },
-    vertexShader: WORLD_VERT,
-    fragmentShader: /* glsl */ `
-      uniform float uTime;
-      uniform vec3 uColor;
-      uniform float uAlpha;
-      varying vec3 vWorld;
-      ${CAUSTIC_GLSL}
-      void main() {
-        vec3 V = normalize(cameraPosition - vWorld);
-        float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 4.0);
-        float c = caustic(vWorld.xz / 3.2, uTime * 0.55);
-        vec3 col = uColor + vec3(0.75, 1.0, 1.0) * c * 0.65;
-        vec3 sky = vec3(1.25, 0.92, 1.12);
-        col = mix(col, sky, fres * 0.75);
-        float a = mix(uAlpha + c * 0.25, 0.88, fres);
-        gl_FragColor = vec4(col, a);
-      }
-    `,
-  });
-}
-
-// Light through moving water, added onto the pool's floor.
-function makeCausticsMaterial() {
-  return new ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: AdditiveBlending,
-    uniforms: { uTime: { value: 0 } },
-    vertexShader: WORLD_VERT,
-    fragmentShader: /* glsl */ `
-      uniform float uTime;
-      varying vec3 vWorld;
-      ${CAUSTIC_GLSL}
-      void main() {
-        float c = caustic(vWorld.xz / 2.8, uTime * 0.5);
-        gl_FragColor = vec4(vec3(0.75, 1.0, 1.0) * c * 0.8, 1.0);
-      }
-    `,
-  });
-}
 
 // ── The shell: floors, walls, ceilings, bands ─────────────────────────────
 
@@ -760,7 +768,7 @@ function useShellGeometry() {
     }
     return b.build();
   }, []);
-  useEffect(() => () => parts.forEach(([, g]) => g.dispose()), [parts]);
+  useDisposable(parts, () => parts.forEach(([, g]) => g.dispose()));
   return parts;
 }
 
@@ -776,6 +784,7 @@ function Shell({ a }: { a: Assets }) {
         position={[(C.HALL_OUT + C.HALF_W) / 2, C.WADE_WATER_Y, (C.NORTH_Z + C.HALL_S) / 2]}
         rotation={[-Math.PI / 2, 0, 0]}
         material={a.wade}
+        layers={waterLayers}
       >
         <planeGeometry args={[C.HALF_W - C.HALL_OUT + 0.02, C.HALL_S - C.NORTH_Z]} />
       </mesh>
@@ -783,6 +792,7 @@ function Shell({ a }: { a: Assets }) {
         position={[0, C.WADE_WATER_Y, (C.FOOTBATH_Z0 + C.FOOTBATH_Z1) / 2]}
         rotation={[-Math.PI / 2, 0, 0]}
         material={a.wade}
+        layers={waterLayers}
       >
         <planeGeometry args={[C.FOOTBATH_X * 2, C.FOOTBATH_Z1 - C.FOOTBATH_Z0]} />
       </mesh>
@@ -857,56 +867,54 @@ function HalfSun({ a }: { a: Assets }) {
 // ── The pool ─────────────────────────────────────────────────────────────
 
 function Pool({ a }: { a: Assets }) {
-  const normals = useLoader(TextureLoader, "/textures/waternormals.jpg");
+  const camera = useThree((s) => s.camera);
+  // The surface: a planar mirror at the water's level, Fresnel-mixed with
+  // the pool seen through it (refracted, the deep end bluer), as in three.js
+  // r188's webgpu_demo_hall.
   const water = useMemo(() => {
-    const n = normals.clone();
-    n.wrapS = n.wrapT = RepeatWrapping;
-    n.needsUpdate = true;
-    const w = new Water(
-      new PlaneGeometry(C.POOL_X * 2, C.POOL_Z1 - C.POOL_Z0),
-      {
-        textureWidth: 1024,
-        textureHeight: 1024,
-        waterNormals: n,
-        sunDirection: new Vector3(0, 0.25, -1).normalize(),
-        sunColor: 0xffc49a,
-        waterColor: 0x3fb4bc,
-        distortionScale: 0.35,
-        fog: true,
-      },
-    );
-    w.rotation.x = -Math.PI / 2;
-    w.position.set(0, C.WATER_Y, (C.POOL_Z0 + C.POOL_Z1) / 2);
-    w.material.uniforms.size.value = 3.5;
-    w.material.transparent = true;
-    w.material.depthWrite = false;
-    // Clear looking down, a mirror at a glance (as on the island).
-    w.material.fragmentShader = w.material.fragmentShader.replace(
-      "gl_FragColor = vec4( outgoingLight, alpha );",
-      "gl_FragColor = vec4( outgoingLight, mix( 0.22, 0.96, smoothstep( 0.25, 0.95, reflectance ) ) );",
-    );
-    return { w, n };
-  }, [normals]);
-  useEffect(
-    () => () => {
-      water.w.geometry.dispose();
-      water.w.material.dispose();
-      water.n.dispose();
-    },
-    [water],
-  );
-  useWorldFrame((_, delta) => {
-    if (FREEZE) return;
-    water.w.material.uniforms.time.value += delta * 0.25;
+    const reflection = tsl.reflector({ resolutionScale: 0.6 });
+    reflection.target.rotateX(-Math.PI / 2);
+    reflection.target.position.set(0, C.WATER_Y, 0);
+    const { material } = poolWaterMaterial({
+      normals: a.waterNormals,
+      reflection,
+      scatter: "#62d6dc",
+      absorb: [0.34, 0.07, 0.05],
+      reflect: 1.15,
+    });
+    hideWaterFrom(reflection, camera);
+    return { reflection, material };
+  }, [a.waterNormals, camera]);
+  useDisposable(water, () => {
+    water.material.dispose();
+    water.reflection.dispose();
   });
+  // Steam off the warm water (a ray-marched volume, as in the demo).
+  const steam = useMemo(
+    () =>
+      makeSteam({
+        waterY: C.WATER_Y,
+        minX: -C.POOL_X,
+        maxX: C.POOL_X,
+        minZ: C.POOL_Z0,
+        maxZ: C.POOL_Z1,
+        height: 1.7,
+        // Faint: a look down the pool runs through 40 m of it, and the sun's
+        // reflection has to stay readable through that.
+        amount: 0.16,
+      }),
+    [],
+  );
+  useDisposable(steam, () => steam.dispose());
 
   return (
     <group name="pool">
-      <primitive object={water.w} />
-      <mesh
-        position={[0, C.POOL_BOTTOM + 0.012, (C.POOL_Z0 + C.POOL_Z1) / 2]}
+      <primitive object={water.reflection.target} />
+      <primitive object={steam.mesh} />
+      <mesh layers={waterLayers}
+        position={[0, C.WATER_Y, (C.POOL_Z0 + C.POOL_Z1) / 2]}
         rotation={[-Math.PI / 2, 0, 0]}
-        material={a.caustics}
+        material={water.material}
       >
         <planeGeometry args={[C.POOL_X * 2, C.POOL_Z1 - C.POOL_Z0]} />
       </mesh>
@@ -957,7 +965,7 @@ function PoolLadder({ a, x, z, facing, floorY = 0, depth = 1.0 }: {
     ];
     return new TubeGeometry(new CatmullRomCurve3(pts), 24, 0.025, 8, false);
   }, [facing, floorY, depth]);
-  useEffect(() => () => rail.dispose(), [rail]);
+  useDisposable(rail, () => rail.dispose());
   const steps = Math.max(1, Math.round(depth / 0.3));
   return (
     <group position={[x, 0, z]}>
@@ -995,7 +1003,7 @@ function Floats({ a }: { a: Assets }) {
       ),
     [],
   );
-  useEffect(() => () => neck.dispose(), [neck]);
+  useDisposable(neck, () => neck.dispose());
   useWorldFrame((state) => {
     const t = FREEZE ? 0 : state.clock.getElapsedTime();
     if (flamingo.current) {
@@ -1347,29 +1355,26 @@ function EastWing({ a }: { a: Assets }) {
   const mirrorW = C.HALF_W - C.HALL_OUT;
   const mirrorH = C.WING_H - C.WADE_Y;
   const mirror = useMemo(() => {
-    const r = new Reflector(new PlaneGeometry(mirrorW, mirrorH), {
-      textureWidth: 1024,
-      textureHeight: 512,
-      color: 0xc9d7da,
-      clipBias: 0.003,
-    });
+    const reflection = tsl.reflector({ resolutionScale: 0.5 });
+    const material = new MeshBasicNodeMaterial();
+    material.colorNode = reflection.mul(tsl.color(0xc9d7da));
+    const r = new Mesh(new PlaneGeometry(mirrorW, mirrorH), material);
     r.position.set((C.HALL_OUT + C.HALF_W) / 2, (C.WADE_Y + C.WING_H) / 2, C.NORTH_Z + 0.02);
-    return r;
-  }, [mirrorW, mirrorH]);
+    r.add(reflection.target);
+    hideWaterFrom(reflection, camera);
+    return { mesh: r, reflection };
+  }, [mirrorW, mirrorH, camera]);
   const dim = useRef<Mesh>(null);
-  useEffect(
-    () => () => {
-      mirror.geometry.dispose();
-      (mirror.material as Material).dispose();
-      mirror.getRenderTarget().dispose();
-    },
-    [mirror],
-  );
+  useDisposable(mirror, () => {
+    mirror.mesh.geometry.dispose();
+    (mirror.mesh.material as Material).dispose();
+    mirror.reflection.dispose();
+  });
   // The mirror only renders its reflection when you could be looking into
   // it from the wing; from the hall a plain silvered panel stands in.
   useWorldFrame(() => {
     const near = camera.position.x > C.HALL_IN - 1.5;
-    mirror.visible = near;
+    mirror.mesh.visible = near;
     if (dim.current) dim.current.visible = !near;
   });
 
@@ -1380,7 +1385,9 @@ function EastWing({ a }: { a: Assets }) {
     const zs = [C.NORTH_Z + 2, ...C.PIER_ZS.map((z) => z + 2.25)];
     return xs.flatMap((x) => zs.map((z) => [x, z] as [number, number]));
   }, []);
-  useEffect(() => {
+  // Before the first frame, and with the bounds recomputed: a frame drawn in
+  // between would cache empty bounds and cull the panels for good.
+  useLayoutEffect(() => {
     const m = panels.current;
     if (!m) return;
     const o = new Object3D();
@@ -1391,16 +1398,17 @@ function EastWing({ a }: { a: Assets }) {
       m.setMatrixAt(i, o.matrix);
     });
     m.instanceMatrix.needsUpdate = true;
+    m.computeBoundingSphere();
   }, [bays]);
 
   return (
     <group name="east-wing">
-      <primitive object={mirror} />
-      <mesh ref={dim} position={[mirror.position.x, mirror.position.y, C.NORTH_Z + 0.02]} material={a.mats.dimMirror}>
+      <primitive object={mirror.mesh} />
+      <mesh ref={dim} position={[mirror.mesh.position.x, mirror.mesh.position.y, C.NORTH_Z + 0.02]} material={a.mats.dimMirror}>
         <planeGeometry args={[mirrorW, mirrorH]} />
       </mesh>
       {/* The mirror's chrome frame. */}
-      <mesh position={[mirror.position.x, C.WING_H - 0.06, C.NORTH_Z + 0.05]} material={a.mats.chrome}>
+      <mesh position={[mirror.mesh.position.x, C.WING_H - 0.06, C.NORTH_Z + 0.05]} material={a.mats.chrome}>
         <boxGeometry args={[mirrorW, 0.1, 0.06]} />
       </mesh>
       <mesh position={[C.HALF_W - 0.01, 1.6, C.NORTH_Z + 2.2]} rotation={[0, -Math.PI / 2, 0]} material={a.mats.mirrorPlaque}>
@@ -1599,7 +1607,7 @@ function Terrace({ a }: { a: Assets }) {
         <mesh position={[0, 0.505, 0]} rotation={[-Math.PI / 2, 0, 0]} material={a.mats.white}>
           <ringGeometry args={[C.PLUNGE_R - 0.03, C.PLUNGE_R + 0.16, 48]} />
         </mesh>
-        <mesh position={[0, 0.38, 0]} rotation={[-Math.PI / 2, 0, 0]} material={a.wade}>
+        <mesh position={[0, 0.38, 0]} rotation={[-Math.PI / 2, 0, 0]} material={a.wade} layers={waterLayers}>
           <circleGeometry args={[C.PLUNGE_R - 0.02, 48]} />
         </mesh>
         <mesh position={[0, 0.006, 0]} rotation={[-Math.PI / 2, 0, 0]} material={a.mats.pool}>
@@ -1669,7 +1677,7 @@ function Slide({ a }: { a: Assets }) {
       ),
     [],
   );
-  useEffect(() => () => tube.dispose(), [tube]);
+  useDisposable(tube, () => tube.dispose());
   const [px, pz] = C.SLIDE_POST;
   const postTop = 3.6;
   return (
@@ -1760,13 +1768,10 @@ function Palms({ a }: { a: Assets }) {
     });
     return { frond, trunks };
   }, []);
-  useEffect(
-    () => () => {
+  useDisposable(parts, () => {
       parts.frond.dispose();
       parts.trunks.forEach((t) => t.trunk.dispose());
-    },
-    [parts],
-  );
+    });
   return (
     <group name="palms">
       {C.PALMS.map(([x, z], i) => (

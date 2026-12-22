@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { ACESFilmicToneMapping } from "three";
+import { WebGPURenderer } from "three/webgpu";
 import { Canvas } from "@react-three/fiber";
 import { Leva } from "leva";
 
+import FrameLimiter from "./components/FrameLimiter";
 import Scene from "./components/Scene";
 import UI from "./components/UI";
 import LoadingScreen from "./components/LoadingScreen";
@@ -43,15 +44,28 @@ export default function App() {
     <>
       <Leva hidden={hideLeva} />
       <Canvas
-        shadows
+        // R3F's default (PCFSoft) is gone from three; this is plain PCF.
+        shadows="percentage"
+        // No tone mapping, with or without post (see Effects.tsx).
+        flat
         camera={{ fov: 55, near: 1, far: 20000, position: [30, 30, 100] }}
-        gl={{ antialias: true }}
-        dpr={[1, 2]}
-        onCreated={({ gl }) => {
-          gl.toneMapping = ACESFilmicToneMapping;
-          gl.toneMappingExposure = 0.68;
+        // WebGPU, with three's automatic WebGL2 fallback. Materials are TSL
+        // node materials; post runs in a three RenderPipeline (Effects.tsx).
+        gl={async (props) => {
+          const renderer = new WebGPURenderer({
+            ...(props as ConstructorParameters<typeof WebGPURenderer>[0]),
+            antialias: false,
+            forceWebGL: new URLSearchParams(window.location.search).has("webgl"),
+          });
+          await renderer.init();
+          return renderer;
         }}
+        // Pixels are the main GPU cost: 1.5 on Retina is about half the work
+        // of 2, and the MSAA and SMAA keep the edges clean.
+        dpr={[1, 1.5]}
+        frameloop="demand"
         style={{ background: "#000", width: "100vw", height: "100vh" }}>
+        <FrameLimiter />
         <Scene />
       </Canvas>
       <UI />
