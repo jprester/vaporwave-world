@@ -263,6 +263,10 @@ a door back to each, so it's the hub:
   viewport must be on `WATER_LAYER` (`layers={waterLayers}`), and every
   reflector must `hideWaterFrom` its camera, or the frame breaks. The
   steam reads the viewport's depth, so it's on that layer too.
+  `WaterRipples` (`water/ripples.ts`) simulates waves in a 16 m square round
+  the player where the Lido can be waded (the flooded wing, the footbath);
+  it bends the surface, lights the floor, and stops once the water settles.
+  A change to the piers or basins must stay in step with `isWadeWater`.
 - **Reflections.** The mall's concourse has real planar reflections
   (`mall/wetFloor.ts`): a TSL `reflector()` with mipmaps, added (not
   multiplied) into the floor's emissive. The floor's

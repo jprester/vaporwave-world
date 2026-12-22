@@ -38,7 +38,7 @@ import {
   PMREMGenerator,
   type Renderer,
 } from "three/webgpu";
-import { tsl } from "../tsl";
+import { tsl, type N } from "../tsl";
 import {
   PoolCaustics,
   poolCausticsEmissive,
@@ -47,7 +47,9 @@ import {
   hideWaterFrom,
   waterLayers,
 } from "../water/poolWater";
+import { WaterRipples } from "../water/ripples";
 import { makeSteam } from "../water/steam";
+import { PLAYER_EYE_HEIGHT } from "../player/usePlayerController";
 import DoorTrigger from "../DoorTrigger";
 import { markWorldReady } from "../worldStore";
 import { TILE_TEXTURE_PATHS } from "../materials";
@@ -311,6 +313,31 @@ const POOL: PoolBounds = {
   minZ: C.POOL_Z0,
   maxZ: C.POOL_Z1,
 };
+// Where you can wade: the east wing, round its piers, and the footbath.
+function inWadeWater(x: number, z: number) {
+  const wing = x > C.HALL_OUT && x < C.HALF_W && z > C.NORTH_Z && z < C.HALL_S;
+  const bath = Math.abs(x) < C.FOOTBATH_X && z > C.FOOTBATH_Z0 && z < C.FOOTBATH_Z1;
+  return wing || bath;
+}
+
+// The same for the ripples' shader, less the piers: 1 in the water, else 0.
+function isWadeWater(p: N): N {
+  const { x, y: z } = p;
+  const between = (v: N, lo: number, hi: number): N => v.greaterThan(lo).and(v.lessThan(hi));
+  const zs = C.PIER_ZS;
+  const gap = zs[1] - zs[0];
+  const h = C.PIER / 2;
+  const inRow = between(z, zs[0] - h, zs[zs.length - 1] + h).and(
+    z.sub(zs[0] - gap / 2).mod(gap).sub(gap / 2).abs().lessThan(h),
+  );
+  const inColumn = C.PIER_XS.map((px) => between(x, px - h, px + h)).reduce((a, b) => a.or(b));
+  const wing = between(x, C.HALL_OUT, C.HALF_W)
+    .and(between(z, C.NORTH_Z, C.HALL_S))
+    .and(inRow.and(inColumn).not());
+  const bath = between(x, -C.FOOTBATH_X, C.FOOTBATH_X).and(between(z, C.FOOTBATH_Z0, C.FOOTBATH_Z1));
+  return wing.or(bath).select(tsl.float(1), tsl.float(0));
+}
+
 const WADE: PoolBounds = {
   waterY: C.WADE_WATER_Y,
   floorY: C.WADE_Y,
@@ -356,6 +383,7 @@ function useAssets(active: boolean) {
       intensity: 2.5,
       refraction: 0.06,
     });
+    const ripples = new WaterRipples(isWadeWater);
     const room = new RoomEnvironment();
     const env = pmrem.fromScene(room, 0.04).texture;
     room.dispose();
@@ -377,7 +405,7 @@ function useAssets(active: boolean) {
         });
         // What lies under the water is lit by the caustics.
         if (k === "pool") m.emissiveNode = poolCausticsEmissive(caustics, POOL, { strength: 0.6 });
-        if (k === "wade") m.emissiveNode = poolCausticsEmissive(wadeCaustics, WADE, { strength: 0.55 });
+        if (k === "wade") m.emissiveNode = poolCausticsEmissive(wadeCaustics, WADE, { strength: 0.3, ripples });
         return [k, m];
       }),
     ) as Record<Tint, MeshPhysicalNodeMaterial>;
@@ -535,6 +563,7 @@ function useAssets(active: boolean) {
       scatter: "#8ff0e6",
       absorb: [1.4, 0.3, 0.22],
       reflect: 0.85,
+      ripples,
     }).material;
 
     const all: { dispose: () => void }[] = [
@@ -545,8 +574,9 @@ function useAssets(active: boolean) {
       wade,
       caustics,
       wadeCaustics,
+      ripples,
     ];
-    return { mats, wade, caustics, wadeCaustics, waterNormals, all };
+    return { mats, wade, caustics, wadeCaustics, ripples, waterNormals, all };
   }, [colorMap, normalMap, roughMap, waterNormals, gl]);
 
   useDisposable(assets, () => {
@@ -555,10 +585,14 @@ function useAssets(active: boolean) {
 
   // The caustics follow the waves; redraw them only while the Lido is
   // where the player is.
-  useFrame(() => {
+  useFrame(({ camera }, delta) => {
     if (!active) return;
     assets.caustics.update(gl);
     assets.wadeCaustics.update(gl);
+    if (FREEZE) return;
+    const { x, y, z } = camera.position;
+    const inWater = y - PLAYER_EYE_HEIGHT < C.WADE_WATER_Y && inWadeWater(x, z);
+    assets.ripples.update(gl, { x, z, inWater }, delta);
   });
 
   return assets;

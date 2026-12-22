@@ -40,12 +40,14 @@ import {
 } from "three/webgpu";
 import type ReflectorNode from "three/src/nodes/utils/ReflectorNode.js";
 import { tsl, type N } from "../tsl";
+import type { WaterRipples } from "./ripples";
 
 const {
   Fn,
   abs,
   cameraFar,
   cameraNear,
+  cameraPosition,
   cameraViewMatrix,
   color,
   cos,
@@ -291,13 +293,15 @@ export function poolSunlight(caustics: PoolCaustics, b: PoolBounds): N {
 export interface CausticsLook {
   color?: ColorRepresentation; // the light under the water
   strength?: number;
+  ripples?: WaterRipples;
 }
 
 // An emissive term for a basin material: its albedo, lit by the caustics.
 // Use as (or add to) a node material's emissiveNode.
 export function poolCausticsEmissive(caustics: PoolCaustics, b: PoolBounds, look: CausticsLook = {}): N {
   const tint = color(new Color(look.color ?? "#bff8f0")).mul(look.strength ?? 0.9);
-  return diffuseColor.rgb.mul(tint).mul(poolSunlight(caustics, b));
+  const light = diffuseColor.rgb.mul(tint).mul(poolSunlight(caustics, b));
+  return look.ripples ? light.mul(look.ripples.light(positionWorld.xz, 0.4)) : light;
 }
 
 // ── The surface ───────────────────────────────────────────────────────────
@@ -311,6 +315,7 @@ export interface PoolWaterLook {
   clarity?: number;
   reflect?: number;
   refraction?: number;
+  ripples?: WaterRipples; // someone wading in it
 }
 
 export function poolWaterMaterial(look: PoolWaterLook) {
@@ -331,7 +336,17 @@ export function poolWaterMaterial(look: PoolWaterLook) {
   const ripplesA = texture(normals, p.mul(0.22).add(vec2(t, t.mul(0.45))));
   const ripplesB = texture(normals, p.mul(0.37).add(vec2(t.mul(-0.55), t.mul(0.8))));
   const ripples = ripplesA.add(ripplesB).mul(0.5);
-  const ripple = ripples.xy.mul(2).sub(1).mul(0.3).add(waterSlope(p).mul(0.35));
+  let ripple: N = ripples.xy.mul(2).sub(1).mul(0.3).add(waterSlope(p).mul(0.35));
+  // A true slope, in the units of the ripples (see `n`, below).
+  // The room is brighter ahead than overhead, so the side of a wave that
+  // leans away from you catches more light than the side that faces you.
+  let sheen: N = float(1);
+  if (look.ripples) {
+    const slope = look.ripples.slope(p).toVar();
+    ripple = ripple.add(slope.div(0.13)).toVar();
+    const ahead = p.sub(cameraPosition.xz).normalize();
+    sheen = dot(slope, ahead).mul(-2.2).clamp(-0.35, 0.5).add(1);
+  }
   const n = vec3(ripple.x.mul(-0.13), 1, ripple.y.mul(-0.13)).normalize();
   material.normalNode = cameraViewMatrix.mul(vec4(n, 0)).xyz.normalize();
 
@@ -372,8 +387,8 @@ export function poolWaterMaterial(look: PoolWaterLook) {
   // the ripples, not from a blown-out specular lobe.
   material.lights = false;
   material.colorNode = vec4(0, 0, 0, 1);
-  material.backdropNode = transmitted.mul(fresnel.oneMinus());
-  material.emissiveNode = mirrored.mul(fresnel).mul(reflectStrength);
+  material.backdropNode = transmitted.mul(fresnel.oneMinus()).mul(sheen);
+  material.emissiveNode = mirrored.mul(fresnel).mul(reflectStrength).mul(sheen);
 
   return { material, clarity, reflect: reflectStrength, refraction };
 }
