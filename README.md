@@ -7,7 +7,7 @@ A first-person **vaporwave 3D experience** — a liminal poolroom platform drift
 ## The experience
 
 - **Endless ocean** — animated `three.js` `Water` stretching to the horizon
-- **Procedural sky** — custom GLSL shader with a low, hazy sun and graded vaporwave colors
+- **Procedural sky** — custom TSL shader with a low, hazy sun and graded vaporwave colors
 - **Floating poolroom** — a tiled platform with a recessed pool of reflective water
 - **Set dressing** — doric columns and a marble bust raised on a tall pedestal
 - **Diegetic music** — a boombox plays vaporwave/lo-fi tracks; volume fades with your distance to it, and controls appear when you walk close
@@ -51,6 +51,8 @@ npm run dev
 ```
 
 Then open http://localhost:3000 in your browser. Click the canvas to capture the mouse and look around.
+
+Lint, typecheck and build run in CI (`.github/workflows/ci.yml`); run them locally with `npm run lint`, `npm run typecheck` and `npm run build`.
 
 ## Controls
 

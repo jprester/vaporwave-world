@@ -2,11 +2,6 @@ import { useState } from "react";
 import type { CSSProperties } from "react";
 import type { CompatibilityIssue } from "./compatibility";
 
-// Gameplay/trailer video shown to visitors who can't run the live scene (e.g. on
-// mobile). Leave empty to hide the "Watch the video" button until you have a URL.
-// TODO: paste your YouTube / Vimeo / etc. link here once the clip is uploaded.
-const PROMO_VIDEO_URL = "";
-
 interface CompatibilityNoticeProps {
   issue: CompatibilityIssue;
   /** Only present for dismissible (`warn`) issues. */
@@ -16,8 +11,8 @@ interface CompatibilityNoticeProps {
 /**
  * Full-screen overlay shown when the environment can't (or shouldn't) run the
  * scene. `block` issues have no escape hatch; `warn` issues offer a "Continue
- * anyway" button. Both offer a "Watch the video" fallback (when a URL is set)
- * and a "Copy link" button so phone visitors can reopen it on a desktop.
+ * anyway" button. Both offer a "Copy link" button so phone visitors can reopen
+ * it on a desktop.
  */
 export default function CompatibilityNotice({
   issue,
@@ -107,20 +102,6 @@ export default function CompatibilityNotice({
             gap: 10,
             justifyContent: "center",
           }}>
-          {PROMO_VIDEO_URL && (
-            <a
-              href={PROMO_VIDEO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{
-                ...buttonStyle,
-                ...primaryButtonStyle,
-                textDecoration: "none",
-              }}>
-              ▶ Watch the video
-            </a>
-          )}
-
           <button type="button" onClick={copyLink} style={buttonStyle}>
             {copied ? "Link copied!" : "Copy link for desktop"}
           </button>

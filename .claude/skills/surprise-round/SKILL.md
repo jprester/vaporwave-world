@@ -101,7 +101,7 @@ installed Chrome with the real GPU by default (see `scripts/browser.mjs`);
 pass `SOFTWARE_GL=1` only when no GPU is available. Put screenshots and
 scratch scripts in your scratchpad, not the repo.
 
-1. `npm run build` passes.
+1. `npm run lint` and `npm run build` pass.
 2. `node scripts/door-test.mjs --only <world>`, plus `--only` each world
    whose doors you touched. All checks pass.
 3. **Screenshots.** Write a small Playwright script (load

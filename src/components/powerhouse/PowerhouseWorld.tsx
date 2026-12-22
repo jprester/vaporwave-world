@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
+import { useWorldFrame } from "../WorldActive";
 import {
   Color,
   DoubleSide,
@@ -504,7 +504,7 @@ function Fire({ a }: { a: Assets }) {
     target.updateMatrixWorld();
     if (spot.current) spot.current.target = target;
   }, [target]);
-  useFrame((state) => {
+  useWorldFrame((state) => {
     const t = FREEZE ? 0 : state.clock.getElapsedTime();
     a.fire.uniforms.uTime.value = t;
     const flick =
@@ -882,7 +882,7 @@ function Duct({ a }: { a: Assets }) {
 function CraneAndMoon({ a }: { a: Assets }) {
   const { mats } = a;
   const moon = useRef<Mesh>(null);
-  useFrame((state) => {
+  useWorldFrame((state) => {
     if (!moon.current || FREEZE) return;
     // It turns, very slowly, on the hook.
     moon.current.rotation.y = state.clock.getElapsedTime() * 0.03;
@@ -1135,7 +1135,7 @@ function ControlDesk({ a, feed }: { a: Assets; feed: FeedTextures | null }) {
     shared.uOverlay.value = feed?.overlay ?? null;
     shared.uHasFeed.value = feed ? 1 : 0;
   }, [feed, shared]);
-  useFrame((state) => {
+  useWorldFrame((state) => {
     shared.uTime.value = FREEZE ? 0 : state.clock.getElapsedTime();
   });
   const x0 = C.CONSOLE_X0;
@@ -1204,7 +1204,7 @@ function SouthWall({ a }: { a: Assets }) {
   const door = useFittedModel(MODEL.door, 4);
   const discs = useRef<Group>(null);
   const speeds = [1.6, 0.9, 0.12, 1.3];
-  useFrame((_, dt) => {
+  useWorldFrame((_, dt) => {
     if (!discs.current || FREEZE) return;
     discs.current.children.forEach((c, i) => {
       c.rotation.y += dt * speeds[i];

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { useFrame, useLoader, useThree } from "@react-three/fiber";
+import { useLoader, useThree } from "@react-three/fiber";
+import { useWorldFrame } from "../WorldActive";
 import {
   MathUtils,
   Mesh,
@@ -38,8 +39,7 @@ import {
 
 // The island: procedural sky, endless ocean, the tiled platform with its pool,
 // set dressing and the boombox, lit by a low pink sun.
-// `filmed`: Plato TV is showing the island on a screen in another world.
-export default function IslandWorld({ active, filmed }: { active: boolean; filmed: boolean }) {
+export default function IslandWorld({ active }: { active: boolean }) {
   const camera = useThree((s) => s.camera);
 
   const lights = useControls("Lights", {
@@ -93,7 +93,7 @@ export default function IslandWorld({ active, filmed }: { active: boolean; filme
   });
   useDisposable(sky, () => sky.material.dispose());
 
-  useFrame((state) => {
+  useWorldFrame((state) => {
     sky.uTime.value = state.clock.getElapsedTime();
   });
 
@@ -132,7 +132,7 @@ export default function IslandWorld({ active, filmed }: { active: boolean; filme
         shadow-camera-bottom={-40}
         shadow-bias={-0.0005}
       />
-      <FloatingFloor sunDirection={sunDirection} active={active || filmed} />
+      <FloatingFloor sunDirection={sunDirection} />
       <PlatoSign />
       <DoricColumns />
       <VaporwaveBust />

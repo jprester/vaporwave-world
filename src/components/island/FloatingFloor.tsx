@@ -1,7 +1,8 @@
 import { useEffect, useMemo } from "react";
-import { useFrame, useLoader, useThree } from "@react-three/fiber";
+import { useLoader, useThree } from "@react-three/fiber";
 import { TextureLoader, Vector2, Vector3 } from "three";
 import { MeshPhysicalNodeMaterial, type Renderer } from "three/webgpu";
+import { useWorldFrame } from "../WorldActive";
 import { tsl } from "../tsl";
 import {
   PoolCaustics,
@@ -31,13 +32,7 @@ import {
   POOL_WIDTH,
 } from "./constants";
 
-export default function FloatingFloor({
-  sunDirection,
-  active,
-}: {
-  sunDirection: Vector3;
-  active: boolean;
-}) {
+export default function FloatingFloor({ sunDirection }: { sunDirection: Vector3 }) {
   const [colorMap, normalMap, roughnessMap] = useLoader(
     TextureLoader,
     TILE_TEXTURE_PATHS,
@@ -73,9 +68,7 @@ export default function FloatingFloor({
     [sunDirection],
   );
   useDisposable(caustics, () => caustics.dispose());
-  useFrame(() => {
-    if (active) caustics.update(gl);
-  });
+  useWorldFrame(() => caustics.update(gl));
 
   const poolWater = useMemo(() => {
     const reflection = tsl.reflector({ resolutionScale: 0.6 });

@@ -8,6 +8,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
     "shot": "node scripts/shot.mjs",
     "flicker": "node scripts/qa-flicker.mjs",
     "doortest": "node scripts/door-test.mjs"
@@ -30,6 +31,11 @@
     "vite": "^7.3.0"
   },
   "devDependencies": {
-    "playwright": "^1.60.0"
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "playwright": "^1.60.0",
+    "typescript-eslint": "^8.75.0"
   }
 }

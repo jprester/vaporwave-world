@@ -9,7 +9,8 @@ budget are in `docs/WORLD.md` (technical rules, **Assets**).
 
 Models and textures made in code (canvas textures, primitives, shaders) are
 not listed. The older models credited in the README (Sketchfab, CC BY) are not
-listed here either.
+listed here either; they are stored compressed (Meshopt geometry, 1K WebP
+textures).
 
 | File | Asset | Source | Author | License | Processing |
 | ---- | ----- | ------ | ------ | ------- | ---------- |

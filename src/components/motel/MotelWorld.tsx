@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useFrame, useLoader, useThree } from "@react-three/fiber";
+import { useLoader, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
+import { useWorldFrame } from "../WorldActive";
 import {
   AdditiveBlending,
   BackSide,
@@ -94,9 +95,7 @@ interface Props {
 export default function MotelWorld({ active }: Props) {
   const a = useAssets();
   const gl = useThree((s) => s.gl) as unknown as Renderer;
-  useFrame(() => {
-    if (active) a.caustics.update(gl);
-  });
+  useWorldFrame(() => a.caustics.update(gl));
   useEffect(() => {
     markWorldReady("motel");
   }, []);
@@ -1245,7 +1244,7 @@ function Pool({ a }: { a: Assets }) {
 
 function FloatingRing() {
   const ref = useRef<Group>(null);
-  useFrame((state) => {
+  useWorldFrame((state) => {
     if (FREEZE) return;
     const t = state.clock.getElapsedTime();
     if (!ref.current) return;
@@ -1272,7 +1271,7 @@ function FloatingRing() {
 function NeonSign({ a }: { a: Assets }) {
   const neonRef = useRef<MeshBasicMaterial | null>(null);
   const light = useRef<PointLight | null>(null);
-  useFrame((state) => {
+  useWorldFrame((state) => {
     if (FREEZE) return;
     const t = state.clock.getElapsedTime();
     // A tired tube: mostly steady, with an occasional stutter.
@@ -1480,7 +1479,7 @@ function Palm({ x, z, height, seed, a, frond }: {
     return { trunk: new TubeGeometry(curve, 14, 0.17, 8, false), top: curve.getPoint(1) };
   }, [height, seed]);
   useEffect(() => () => trunk.dispose(), [trunk]);
-  useFrame((state) => {
+  useWorldFrame((state) => {
     if (FREEZE || !crown.current) return;
     const t = state.clock.getElapsedTime();
     crown.current.rotation.z = Math.sin(t * 0.7 + seed) * 0.012;
@@ -1586,21 +1585,22 @@ function Loungers({ a }: { a: Assets }) {
   );
 }
 
+function cleanClone(source: Group) {
+  const clone = source.clone(true);
+  clone.position.set(0, 0, 0);
+  clone.rotation.set(0, 0, 0);
+  clone.scale.set(1, 1, 1);
+  return clone;
+}
+
 function PoolsideTable({ a }: { a: Assets }) {
   const { scene: tableScene } = useGLTF("/models/desk/plastic-table.glb");
   const { scene: chairScene } = useGLTF("/models/chair/platic-chair.glb");
-  const clean = (source: typeof tableScene) => {
-    const clone = source.clone(true);
-    clone.position.set(0, 0, 0);
-    clone.rotation.set(0, 0, 0);
-    clone.scale.set(1, 1, 1);
-    return clone;
-  };
-  const table = useMemo(() => clean(tableScene), [tableScene]);
-  const chairA = useMemo(() => clean(chairScene), [chairScene]);
-  const chairB = useMemo(() => clean(chairScene), [chairScene]);
+  const table = useMemo(() => cleanClone(tableScene), [tableScene]);
+  const chairA = useMemo(() => cleanClone(chairScene), [chairScene]);
+  const chairB = useMemo(() => cleanClone(chairScene), [chairScene]);
   const { scene: boomboxScene } = useGLTF("/models/misc/retro-boombox.002.glb");
-  const boombox = useMemo(() => clean(boomboxScene), [boomboxScene]);
+  const boombox = useMemo(() => cleanClone(boomboxScene), [boomboxScene]);
   const tableRef = useRef<Group>(null);
   const [top, setTop] = useState(0.75);
 

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { useFrame, useLoader, useThree } from "@react-three/fiber";
+import { useLoader, useThree } from "@react-three/fiber";
+import { useWorldFrame } from "../WorldActive";
 import {
   AdditiveBlending,
   BoxGeometry,
@@ -95,7 +96,7 @@ interface Props {
 }
 
 export default function LidoWorld({ active }: Props) {
-  const a = useAssets(active);
+  const a = useAssets();
   useEffect(() => {
     markWorldReady("lido");
   }, []);
@@ -348,7 +349,7 @@ const WADE: PoolBounds = {
   anywhere: true,
 };
 
-function useAssets(active: boolean) {
+function useAssets() {
   const [colorMap, normalMap, roughMap] = useLoader(TextureLoader, TILE_TEXTURE_PATHS);
   const waterNormals = useLoader(TextureLoader, "/textures/waternormals.jpg");
   const gl = useThree((s) => s.gl) as unknown as Renderer;
@@ -585,8 +586,7 @@ function useAssets(active: boolean) {
 
   // The caustics follow the waves; redraw them only while the Lido is
   // where the player is.
-  useFrame(({ camera }, delta) => {
-    if (!active) return;
+  useWorldFrame(({ camera }, delta) => {
     assets.caustics.update(gl);
     assets.wadeCaustics.update(gl);
     if (FREEZE) return;
@@ -1004,7 +1004,7 @@ function Floats({ a }: { a: Assets }) {
     [],
   );
   useDisposable(neck, () => neck.dispose());
-  useFrame((state) => {
+  useWorldFrame((state) => {
     const t = FREEZE ? 0 : state.clock.getElapsedTime();
     if (flamingo.current) {
       flamingo.current.position.set(
@@ -1372,7 +1372,7 @@ function EastWing({ a }: { a: Assets }) {
   });
   // The mirror only renders its reflection when you could be looking into
   // it from the wing; from the hall a plain silvered panel stands in.
-  useFrame(() => {
+  useWorldFrame(() => {
     const near = camera.position.x > C.HALL_IN - 1.5;
     mirror.mesh.visible = near;
     if (dim.current) dim.current.visible = !near;
@@ -1444,7 +1444,7 @@ function EastWing({ a }: { a: Assets }) {
 function WestWing({ a }: { a: Assets }) {
   const drip = useRef<Mesh>(null);
   const curtains = [a.mats.pinkPlastic, a.mats.aquaPlastic, a.mats.lilacPlastic];
-  useFrame((state) => {
+  useWorldFrame((state) => {
     if (!drip.current) return;
     const t = FREEZE ? 0.3 : (state.clock.getElapsedTime() % 2.6) / 0.62;
     // Hangs, falls, gone; again.
@@ -1799,4 +1799,3 @@ function Palms({ a }: { a: Assets }) {
     </group>
   );
 }
-

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
+import { useWorldFrame } from "../WorldActive";
 import {
   AdditiveBlending,
   BackSide,
@@ -541,7 +541,7 @@ function Dome({ a }: { a: Assets }) {
     (material.uniforms.uChart.value as Texture).dispose();
     material.dispose();
   }, [material]);
-  useFrame((_, dt) => {
+  useWorldFrame((_, dt) => {
     if (!FREEZE) material.uniforms.uTime.value += dt;
   });
 
@@ -731,7 +731,7 @@ function Seats({ a }: { a: Assets }) {
 function Projector({ a }: { a: Assets }) {
   const m = a.mats;
   const head = useRef<Group>(null);
-  useFrame((_, dt) => {
+  useWorldFrame((_, dt) => {
     if (head.current && !FREEZE) head.current.rotation.y += dt * 0.025;
   });
   const posts = 10;
