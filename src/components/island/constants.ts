@@ -45,3 +45,9 @@ export const DOOR_Z = -FLOOR_DEPTH / 2 + 0.5;
 // two columns, facing in toward the pool (-x). It leads to the mall.
 export const MALL_DOOR_X = 26;
 export const MALL_DOOR_Z = -14.5;
+
+// The boombox table arrangement on the island.
+export const BOOMBOX_CENTER_X = 15;
+export const BOOMBOX_CENTER_Z = 18;
+export const BOOMBOX_TABLE_WIDTH = 3.4;
+export const BOOMBOX_TABLE_DEPTH = 2.4;

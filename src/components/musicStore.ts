@@ -1,6 +1,44 @@
 // Music store: lives outside the R3F Canvas so play/pause/mute controls work
 // reliably from the UI (no reconciler boundary to cross). The Canvas only
 // writes the distance-based volume into the store; it never reads state.
+//
+// Acoustic mode definitions and mix levels live in audio/levels.ts; synthetic
+// impulse responses in audio/spaces.ts.
+
+import {
+  AMBIENCE_LEVEL,
+  BEDS,
+  BED_LOOP_SECONDS,
+  BED_PAD,
+  COURT_DRY_LEVEL,
+  COURT_WET_LEVEL,
+  DOME_DRY_LEVEL,
+  DOME_WET_LEVEL,
+  MALL_DRY_LEVEL,
+  MALL_WET_LEVEL,
+  PA_DRY_LEVEL,
+  PA_WET_LEVEL,
+  PLANT_DRY_LEVEL,
+  PLANT_DRONE_LEVEL,
+  PLANT_WET_LEVEL,
+  POOL_DRY_LEVEL,
+  POOL_WATER_LEVEL,
+  POOL_WET_LEVEL,
+  TV_LEVEL,
+  type Acoustics,
+} from "./audio/levels";
+import {
+  ATRIUM,
+  CONCRETE_HALL,
+  COURT,
+  DOME,
+  TILED_POOL,
+  TURBINE_HALL,
+  driveCurve,
+  hallImpulse,
+} from "./audio/spaces";
+
+export type { Acoustics } from "./audio/levels";
 
 const TRACKS = [
   "/sounds/music/Beach Condo.mp3",
@@ -74,63 +112,7 @@ let autoStartArmed = false;
 // throws back at its centre, over the projector's fans.
 // If Web Audio is unavailable, volume falls back to the elements' own volume
 // and there are no effects.
-export type Acoustics =
-  | "open"
-  | "tv"
-  | "hall"
-  | "mall"
-  | "court"
-  | "plant"
-  | "pool"
-  | "dome";
-const TV_LEVEL = 1.1;
-const PA_DRY_LEVEL = 0.35;
-const PA_WET_LEVEL = 1.25;
-const MALL_DRY_LEVEL = 0.3;
-const MALL_WET_LEVEL = 1.1;
-// The courtyard: a small speaker by the office, most of it escaping into the
-// open air, with a short slapback off the motel's front wall.
-const COURT_DRY_LEVEL = 0.55;
-const COURT_WET_LEVEL = 0.6;
-// The turbine hall: a radio up on the gallery, nearly all reverb.
-const PLANT_DRY_LEVEL = 0.12;
-const PLANT_WET_LEVEL = 1.15;
-const PLANT_DRONE_LEVEL = 1;
-// The poolrooms: underwater speakers, nearly all tiled reverb.
-const POOL_DRY_LEVEL = 0.22;
-const POOL_WET_LEVEL = 1.05;
-const POOL_WATER_LEVEL = 1;
-// The dome: speakers behind the screen, half heard direct, half focused back.
-const DOME_DRY_LEVEL = 0.4;
-const DOME_WET_LEVEL = 0.85;
-const AMBIENCE_LEVEL: Record<Acoustics, number> = {
-  open: 0,
-  tv: 1,
-  hall: 0.8,
-  mall: 0.45,
-  court: 0.3,
-  plant: 0.6,
-  pool: 0.2,
-  dome: 0.25,
-};
-// Recorded beds: one looping ambience per space, generated with Stable Audio 3
-// (see ASSETS.md), layered over the synthesized room tone above. Each is
-// fetched the first time its space is entered and crossfaded with the rest.
-// The files are a 30 s seamless loop with BED_PAD seconds of wrapped audio on
-// each side, so looping BED_PAD..BED_PAD+30 stays seamless whether or not the
-// browser trims the MP3 encoder delay. Levels are for beds at -24 LUFS.
-const BED_LOOP_SECONDS = 30;
-const BED_PAD = 0.25;
-const BEDS: Record<Acoustics, { url: string; level: number }> = {
-  open: { url: "/sounds/island/ambience.mp3", level: 0.3 },
-  tv: { url: "/sounds/cave/ambience.mp3", level: 0.35 },
-  hall: { url: "/sounds/stockroom/ambience.mp3", level: 0.45 },
-  mall: { url: "/sounds/mall/ambience.mp3", level: 0.3 },
-  court: { url: "/sounds/motel/ambience.mp3", level: 0.45 },
-  plant: { url: "/sounds/powerhouse/ambience.mp3", level: 0.5 },
-  pool: { url: "/sounds/lido/ambience.mp3", level: 0.3 },
-  dome: { url: "/sounds/planetarium/ambience.mp3", level: 0.4 },
-};
+
 const bedGains = new Map<Acoustics, GainNode>();
 const bedRequested = new Set<Acoustics>();
 let acoustics: Acoustics = "open";
@@ -156,17 +138,6 @@ let domeDry: GainNode | null = null;
 let domeWet: GainNode | null = null;
 let ambienceGain: GainNode | null = null;
 let master: GainNode | null = null;
-
-// Gentle tanh-style saturation for the TV speaker.
-function driveCurve(amount: number) {
-  const n = 1024;
-  const curve = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    const x = (i / (n - 1)) * 2 - 1;
-    curve[i] = Math.tanh(amount * x) / Math.tanh(amount);
-  }
-  return curve;
-}
 
 function buildAmbience(ctx: AudioContext, out: AudioNode) {
   // Room tone: looping noise, filtered down to a soft air-handling rumble.
@@ -277,124 +248,6 @@ function buildPoolWater(ctx: AudioContext, out: AudioNode) {
   swell.start();
 }
 
-// A synthetic impulse response for a big empty space: a few discrete early
-// reflections, then a dense noise tail that decays and loses its highs as it
-// goes. The stockroom's concrete hall (the default) rings for ~4 s and goes
-// dull fast; the mall's glass-and-marble atrium rings longer and brighter,
-// with its first reflections further off.
-interface Space {
-  seconds: number;
-  brightness: number; // tail lowpass at the start (0..1)
-  dulling: number; // how much of that it loses by the end
-  decay: number; // envelope exponent
-  reflections: [number, number][]; // [ms, gain]
-}
-const CONCRETE_HALL: Space = {
-  seconds: 4.2,
-  brightness: 0.85,
-  dulling: 0.75,
-  decay: 3.2,
-  reflections: [
-    [23, 0.5],
-    [41, 0.35],
-    [67, 0.3],
-    [96, 0.22],
-  ],
-};
-// A courtyard is a strange room: no ceiling, one long wall. Short, bright,
-// and it dies away fast.
-const COURT: Space = {
-  seconds: 2.6,
-  brightness: 0.75,
-  dulling: 0.55,
-  decay: 3.4,
-  reflections: [
-    [14, 0.45],
-    [29, 0.3],
-    [52, 0.2],
-  ],
-};
-// A turbine hall: steel roof, tiled walls, 17 m up. Very long, very dark,
-// first reflections far off.
-const TURBINE_HALL: Space = {
-  seconds: 7.5,
-  brightness: 0.5,
-  dulling: 0.42,
-  decay: 2.4,
-  reflections: [
-    [52, 0.35],
-    [97, 0.3],
-    [151, 0.26],
-    [233, 0.18],
-  ],
-};
-// Wet tile and water: bright, long, with a fast flutter of early
-// reflections between parallel tiled walls.
-const TILED_POOL: Space = {
-  seconds: 5.2,
-  brightness: 0.97,
-  dulling: 0.5,
-  decay: 2.3,
-  reflections: [
-    [9, 0.32],
-    [18, 0.3],
-    [27, 0.27],
-    [36, 0.24],
-    [47, 0.22],
-    [71, 0.2],
-    [104, 0.16],
-  ],
-};
-// A 13 m hemisphere over soft seats: a smooth, warm tail, and the echo a
-// dome focuses back on its middle (there and back from the wall, ~76 ms,
-// and once more).
-const DOME: Space = {
-  seconds: 3.8,
-  brightness: 0.7,
-  dulling: 0.6,
-  decay: 2.9,
-  reflections: [
-    [76, 0.55],
-    [152, 0.3],
-    [228, 0.14],
-  ],
-};
-const ATRIUM: Space = {
-  seconds: 5.6,
-  brightness: 0.95,
-  dulling: 0.6,
-  decay: 2.7,
-  reflections: [
-    [38, 0.4],
-    [71, 0.32],
-    [112, 0.28],
-    [163, 0.2],
-  ],
-};
-
-function hallImpulse(ctx: AudioContext, space: Space = CONCRETE_HALL) {
-  const { seconds } = space;
-  const length = Math.floor(ctx.sampleRate * seconds);
-  const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
-  for (let ch = 0; ch < 2; ch++) {
-    const data = buffer.getChannelData(ch);
-    let lp = 0;
-    for (let i = 0; i < length; i++) {
-      const t = i / length;
-      // One-pole lowpass whose cutoff falls over the tail.
-      const k = space.brightness - space.dulling * t;
-      lp += (Math.random() * 2 - 1 - lp) * k;
-      data[i] = lp * Math.pow(1 - t, space.decay) * 0.6;
-    }
-    // Early reflections off the far walls (slightly different per ear).
-    for (const [ms, gain] of space.reflections) {
-      const at = Math.floor(((ms + ch * 7) / 1000) * ctx.sampleRate);
-      data[at] += gain * (ch ? -1 : 1);
-    }
-  }
-  return buffer;
-}
-
 function loadBed(mode: Acoustics) {
   const ctx = audioCtx;
   if (!ctx || !master || bedRequested.has(mode)) return;
@@ -468,7 +321,7 @@ function ensureGraph() {
     paLow.frequency.value = 4200;
     paLow.Q.value = 2.2;
     const reverb = ctx.createConvolver();
-    reverb.buffer = hallImpulse(ctx);
+    reverb.buffer = hallImpulse(ctx, CONCRETE_HALL);
     paDry = ctx.createGain();
     paWet = ctx.createGain();
     musicGain.connect(paHigh).connect(paLow);

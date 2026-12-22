@@ -2,7 +2,7 @@
 
 A first-person **vaporwave 3D experience** — a liminal poolroom platform drifting on an endless ocean at golden hour, with a recessed pool, doric columns, a marble bust on a pedestal, and a boombox playing lo-fi tracks. Walk around, jump, and let the chromatic-aberrated, bloom-soaked sunset wash over you.
 
-![Sun over the ocean](example/2026-vaporwave-project8.png)
+![Sun over the ocean](docs/screenshots/hero.png)
 
 ## The experience
 
@@ -52,7 +52,7 @@ npm run dev
 
 Then open http://localhost:3000 in your browser. Click the canvas to capture the mouse and look around.
 
-Lint, typecheck and build run in CI (`.github/workflows/ci.yml`); run them locally with `npm run lint`, `npm run typecheck` and `npm run build`.
+Lint, typecheck, unit tests and build run in CI (`.github/workflows/ci.yml`); run them locally with `npm run lint`, `npm run typecheck`, `npm run test` and `npm run build`.
 
 ## Controls
 
@@ -78,10 +78,10 @@ src/
 ├── main.tsx              # Entry point
 ├── App.tsx               # Canvas (WebGPURenderer), camera, Leva panel
 └── components/
-    ├── water/            # Pool water (TSL): caustics, refraction, steam
+    ├── water/            # Pool water (TSL): caustics, refraction, steam, ripples
     ├── tsl.ts            # Untyped TSL facade for shader graphs
-    ├── Scene.tsx         # Mounts every world, shows the current one; per-world
-    │                     #   fog, camera near plane and acoustics
+    ├── Scene.tsx         # Mounts every world via a data-driven WorldSlot
+    │                     #   config; per-world fog, camera near plane, acoustics
     ├── worldStore.ts     # Current world, which door leads where, and the
     │                     #   transition between worlds (outside Canvas)
     ├── levels.ts         # Floors (and upper floors), bounds, colliders, spawn
@@ -90,6 +90,8 @@ src/
     ├── IslandFeed.tsx    # "Plato TV": island shots + broadcast graphics for the CRTs
     ├── Effects.tsx       # Per-world post: bloom, chromatic aberration, vignette, noise
     ├── player/           # First-person walk controller
+    ├── audio/            # Web Audio: impulse responses (spaces.ts) and mix
+    │                     #   levels + ambience beds (levels.ts)
     ├── island/           # Ocean, sky, platform + pool, sign, props
     ├── cave/             # Conference room, procedural carpet/wallpaper,
     │                     #   CRT video wall, chairs, EXIT sign, staff door
@@ -108,11 +110,11 @@ src/
     ├── planetarium/      # Behind unit U09 in the mall: the foyer, the dome,
     │                     #   the projector (lazy-loaded; spoilers in docs/WORLD.md)
     ├── MusicPlayer.tsx   # Boombox: distance-based volume, proximity detection
-    ├── musicStore.ts     # Tracks, play/pause/mute, Web Audio acoustics per world
-    │                     #   (open air, TV speaker, PA + hall reverb, ceiling
-    │                     #   speakers + atrium reverb, outdoor speaker + courtyard
-    │                     #   slap, radio + turbine hall, underwater speakers +
-    │                     #   wet tile) + ambience
+    ├── musicStore.ts     # Tracks, play/pause/mute, Web Audio graph + acoustics
+    │                     #   per world (open air, TV speaker, PA + hall reverb,
+    │                     #   ceiling speakers + atrium reverb, outdoor speaker +
+    │                     #   courtyard slap, radio + turbine hall, underwater
+    │                     #   speakers + wet tile) + ambience
     └── UI.tsx            # HUD, music controls, door prompt, fade overlay
 
 docs/
