@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useLoader } from "@react-three/fiber";
-import { Text } from "@react-three/drei";
+import CanvasText from "../CanvasText";
 import {
   BoxGeometry,
   CanvasTexture,
@@ -285,23 +285,20 @@ function bayZ(bay: number) {
   return RACK_Z0 - (bay + 0.5) * RACK_BAY;
 }
 
+// The spare sign's tube: unlit neon, dull pink glass.
+const SIGN_GLASS = { color: "#8a4a6c", roughness: 0.3, metalness: 0.1 };
+
 function RackSpecials() {
-  const signMaterial = useMemo(
-    // Unlit neon tube: dull pink glass.
-    () => new MeshStandardMaterial({ color: "#8a4a6c", roughness: 0.3, metalness: 0.1 }),
-    [],
-  );
   const boxMaterial = useMemo(() => {
     const map = makeCardboardTexture();
     return new MeshStandardMaterial({ map, roughness: 0.9, color: "#e8d0d8" });
   }, []);
   useEffect(
     () => () => {
-      signMaterial.dispose();
       boxMaterial.map?.dispose();
       boxMaterial.dispose();
     },
-    [signMaterial, boxMaterial],
+    [boxMaterial],
   );
 
   // Eleven boxed boomboxes (twelve made, one out on the island).
@@ -320,18 +317,15 @@ function RackSpecials() {
   return (
     <group name="rack-specials">
       {/* The spare "Plato's Cove" sign, unplugged, propped on a shelf. */}
-      <Text
+      <CanvasText
         font="/fonts/Italianno-Regular.ttf"
         position={[-RACK_X + 0.1, RACK_LEVELS[1] + 0.85, bayZ(3)]}
         rotation={[0, Math.PI / 2, 0.04]}
         fontSize={1.0}
         lineHeight={0.82}
-        anchorX="center"
-        anchorY="middle"
-        textAlign="center"
-        material={signMaterial}>
-        Plato's{"\n"}Cove
-      </Text>
+        standard={SIGN_GLASS}>
+        {"Plato's\nCove"}
+      </CanvasText>
       <Tag
         lines={["SIGN, NEON", "SPARE  QTY 1", "DO NOT PLUG IN"]}
         position={[wx + 0.01, RACK_LEVELS[1] - 0.25, bayZ(3) + 0.9]}

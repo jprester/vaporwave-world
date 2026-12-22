@@ -9,7 +9,7 @@ import { patchHeight, type Footprint, type Level, type SpawnPoint } from "../lev
 // teleports the player there.
 
 const LOOK_SENSITIVITY = 0.002;
-const PLAYER_EYE_HEIGHT = 1.7;
+export const PLAYER_EYE_HEIGHT = 1.7;
 export const PLAYER_RADIUS = 1.2;
 const WALK_SPEED = 5;
 const GROUND_ACCELERATION = 38;

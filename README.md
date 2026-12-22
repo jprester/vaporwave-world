@@ -7,7 +7,7 @@ A first-person **vaporwave 3D experience** — a liminal poolroom platform drift
 ## The experience
 
 - **Endless ocean** — animated `three.js` `Water` stretching to the horizon
-- **Procedural sky** — custom GLSL shader with a low, hazy sun and graded vaporwave colors
+- **Procedural sky** — custom TSL shader with a low, hazy sun and graded vaporwave colors
 - **Floating poolroom** — a tiled platform with a recessed pool of reflective water
 - **Set dressing** — doric columns and a marble bust raised on a tall pedestal
 - **Diegetic music** — a boombox plays vaporwave/lo-fi tracks; volume fades with your distance to it, and controls appear when you walk close
@@ -31,10 +31,12 @@ A first-person **vaporwave 3D experience** — a liminal poolroom platform drift
 ## Tech stack
 
 - **React 19** + **Vite 7** — fast dev server and build
-- **Three.js** via **React Three Fiber** — 3D rendering
-- **@react-three/drei** — R3F helpers (`useGLTF`, `Text`)
-- **@react-three/postprocessing** — bloom, chromatic aberration, noise, vignette
-- **vite-plugin-glsl** — imports the sky `.glsl` shaders
+- **Three.js r188** via **React Three Fiber** — 3D rendering with
+  `WebGPURenderer` (WebGPU where the browser has it, WebGL2 otherwise;
+  `?webgl` forces WebGL2). Every shader is written in TSL (three's node
+  shading language), and post-processing (bloom, chromatic aberration,
+  vignette, grain, SMAA) is a `RenderPipeline`
+- **@react-three/drei** — R3F helpers (`useGLTF`, `useTexture`)
 - **Leva** — dev-only tweak panel for lights and effects
 - **Playwright** — headless screenshot capture
 
@@ -74,12 +76,10 @@ Lint, typecheck and build run in CI (`.github/workflows/ci.yml`); run them local
 ```
 src/
 ├── main.tsx              # Entry point
-├── App.tsx               # Canvas, camera, tone mapping, Leva panel
-├── shaders/
-│   ├── sky.vert.glsl     # Sky dome vertex shader
-│   ├── sky.frag.glsl     # Procedural sunset / sky color
-│   └── crt.*.glsl        # CRT screen: curvature, scanlines, static
+├── App.tsx               # Canvas (WebGPURenderer), camera, Leva panel
 └── components/
+    ├── water/            # Pool water (TSL): caustics, refraction, steam
+    ├── tsl.ts            # Untyped TSL facade for shader graphs
     ├── Scene.tsx         # Mounts every world, shows the current one; per-world
     │                     #   fog, camera near plane and acoustics
     ├── worldStore.ts     # Current world, which door leads where, and the

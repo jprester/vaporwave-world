@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLoader, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { useWorldFrame } from "../WorldActive";
 import {
@@ -18,11 +19,26 @@ import {
   PointLight,
   RepeatWrapping,
   SRGBColorSpace,
-  ShaderMaterial,
+  TextureLoader,
   TubeGeometry,
   Vector3,
   type Material,
 } from "three";
+import {
+  MeshBasicNodeMaterial,
+  MeshStandardNodeMaterial,
+  type Renderer,
+} from "three/webgpu";
+import { tsl } from "../tsl";
+import {
+  PoolCaustics,
+  hideWaterFrom,
+  poolCausticsEmissive,
+  poolWaterMaterial,
+  waterLayers,
+  type PoolBounds,
+} from "../water/poolWater";
+import { useDisposable } from "../useDisposable";
 import DoorTrigger from "../DoorTrigger";
 import { markWorldReady } from "../worldStore";
 import { MODEL, useFittedModel, type FittedModel } from "../stockroom/models";
@@ -62,12 +78,24 @@ const FREEZE = new URLSearchParams(window.location.search).has("freeze");
 
 const SUN_DIR = new Vector3(-0.78, 0.075, 0.62).normalize();
 
+// The pool, for its water and caustics.
+const POOL: PoolBounds = {
+  waterY: C.WATER_Y,
+  floorY: -C.POOL_DEPTH,
+  minX: C.POOL_X - C.POOL_W / 2,
+  maxX: C.POOL_X + C.POOL_W / 2,
+  minZ: C.POOL_Z - C.POOL_D / 2,
+  maxZ: C.POOL_Z + C.POOL_D / 2,
+};
+
 interface Props {
   active: boolean;
 }
 
 export default function MotelWorld({ active }: Props) {
   const a = useAssets();
+  const gl = useThree((s) => s.gl) as unknown as Renderer;
+  useWorldFrame(() => a.caustics.update(gl));
   useEffect(() => {
     markWorldReady("motel");
   }, []);
@@ -127,8 +155,45 @@ export default function MotelWorld({ active }: Props) {
 
 // ── Shared materials and textures ──────────────────────────────────────────
 
+// The sun the old water shader painted on the pool's floor, now a decal on
+// the real floor, seen through the water: a slotted disc, pink to orange.
+function makePaintedSunTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  const ctx = c.getContext("2d")!;
+  const grad = ctx.createLinearGradient(0, 512, 0, 0);
+  grad.addColorStop(0, "#d90d4d");
+  grad.addColorStop(1, "#ff8029");
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(256, 256, 250, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = grad;
+  // Slots, wider towards the bottom.
+  const slots = 10;
+  for (let i = 0; i < slots; i++) {
+    const y0 = (i / slots) * 512;
+    const gap = 6 + (i / slots) * 26;
+    ctx.fillRect(0, y0, 512, 512 / slots - gap);
+  }
+  ctx.restore();
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
 function useAssets() {
   const assets = useMemo(() => {
+    // The pool's light: the low sun, let in steeper than it is, or the whole
+    // basin would sit in the deck's shadow (as in three.js r188's
+    // webgpu_demo_hall, where the refracted light is traced the same way).
+    const caustics = new PoolCaustics({
+      depth: C.WATER_Y + C.POOL_DEPTH,
+      sun: new Vector3(SUN_DIR.x, 0.7, SUN_DIR.z),
+      intensity: 1.6,
+    });
+    const paintedSunMap = makePaintedSunTexture();
     const deck = makeDeckTexture([1, 1]);
     deck.wrapS = deck.wrapT = RepeatWrapping;
     const stucco = makeStuccoTexture([5, 2.5]);
@@ -181,7 +246,11 @@ function useAssets() {
       white: new MeshStandardMaterial({ color: "#efe6dc", roughness: 0.65 }),
       dark: new MeshStandardMaterial({ color: "#241a2b", roughness: 0.8 }),
       frame: new MeshStandardMaterial({ color: "#3a2433", roughness: 0.65 }),
-      poolTile: new MeshStandardMaterial({ map: poolTile, roughness: 0.42 }),
+      poolTile: (() => {
+        const m = new MeshStandardNodeMaterial({ map: poolTile, roughness: 0.42 });
+        m.emissiveNode = poolCausticsEmissive(caustics, POOL, { color: "#ffe2c4", strength: 1.2 });
+        return m;
+      })(),
       glass,
       curtainWarm: new MeshBasicMaterial({
         map: curtainWarm,
@@ -296,16 +365,28 @@ function useAssets() {
       }),
       bulb: new MeshBasicMaterial({ color: new Color(2.4, 1.6, 0.8), toneMapped: false }),
       porch: new MeshBasicMaterial({ color: new Color(1.1, 0.55, 0.24), toneMapped: false }),
+      paintedSun: (() => {
+        const m = new MeshStandardNodeMaterial({
+          map: paintedSunMap,
+          transparent: true,
+          roughness: 0.4,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -2,
+        });
+        m.emissiveNode = poolCausticsEmissive(caustics, POOL, { color: "#ffe2c4", strength: 1.2 });
+        return m;
+      })(),
     };
 
     const all: { dispose: () => void }[] = [
       deck, stucco, poolTile, curtainWarm, curtainTv, curtainDark,
       ...numbers, board, gateBoard, neon, vending, umbrella, poolRules,
       golden, officeSign, disturb, ice, phone, plant, clock, frond, bark,
-      lettering, noDiving, depth,
+      lettering, noDiving, depth, paintedSunMap, caustics,
       ...Object.values(mats).flatMap((m) => (Array.isArray(m) ? m : [m])),
     ];
-    return { mats, all };
+    return { mats, caustics, all };
   }, []);
 
   useEffect(
@@ -323,45 +404,29 @@ type Assets = ReturnType<typeof useAssets>;
 // ── Sky, horizon and the world outside the walls ────────────────────────────
 
 function Sky() {
-  const material = useMemo(
-    () =>
-      new ShaderMaterial({
-        side: BackSide,
-        depthWrite: false,
-        fog: false,
-        uniforms: { uSun: { value: SUN_DIR.clone() } },
-        vertexShader: /* glsl */ `
-          varying vec3 vDir;
-          void main() {
-            vDir = normalize(position);
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          }
-        `,
-        fragmentShader: /* glsl */ `
-          uniform vec3 uSun;
-          varying vec3 vDir;
-          void main() {
-            vec3 d = normalize(vDir);
-            float h = clamp(d.y, 0.0, 1.0);
-            vec3 col = mix(vec3(1.20, 0.50, 0.28), vec3(0.86, 0.24, 0.40), smoothstep(0.0, 0.10, h));
-            col = mix(col, vec3(0.44, 0.12, 0.34), smoothstep(0.08, 0.28, h));
-            col = mix(col, vec3(0.10, 0.045, 0.19), smoothstep(0.24, 0.75, h));
-            // A few soft horizontal cloud bands near the horizon.
-            float band = sin(d.y * 95.0 + d.x * 4.0) * sin(d.y * 31.0 - d.z * 3.0);
-            col += vec3(0.35, 0.10, 0.08) * smoothstep(0.55, 0.95, band) * smoothstep(0.35, 0.03, h);
-            // The sun, half-set and slow.
-            float sd = max(dot(d, uSun), 0.0);
-            col += vec3(2.6, 1.45, 0.62) * pow(sd, 420.0);
-            col += vec3(0.55, 0.18, 0.10) * pow(sd, 12.0);
-            // Stars, only well above the afterglow.
-            float star = step(0.9975, fract(sin(dot(floor(d * 480.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453));
-            col += vec3(0.55, 0.45, 0.6) * star * smoothstep(0.35, 0.7, h);
-            gl_FragColor = vec4(col, 1.0);
-          }
-        `,
-      }),
-    [],
-  );
+  const material = useMemo(() => {
+    const { Fn, clamp, dot, floor, fract, max, mix, normalize, positionLocal, pow, sin, smoothstep, step, vec3 } = tsl;
+    const sun = vec3(SUN_DIR.x, SUN_DIR.y, SUN_DIR.z);
+    const m = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false });
+    m.colorNode = Fn(() => {
+      const d = normalize(positionLocal);
+      const h = clamp(d.y, 0, 1);
+      let col = mix(vec3(1.2, 0.5, 0.28), vec3(0.86, 0.24, 0.4), smoothstep(0, 0.1, h));
+      col = mix(col, vec3(0.44, 0.12, 0.34), smoothstep(0.08, 0.28, h));
+      col = mix(col, vec3(0.1, 0.045, 0.19), smoothstep(0.24, 0.75, h));
+      // A few soft horizontal cloud bands near the horizon.
+      const band = sin(d.y.mul(95).add(d.x.mul(4))).mul(sin(d.y.mul(31).sub(d.z.mul(3))));
+      col = col.add(vec3(0.35, 0.1, 0.08).mul(smoothstep(0.55, 0.95, band)).mul(smoothstep(0.35, 0.03, h)));
+      // The sun, half-set and slow.
+      const sd = max(dot(d, sun), 0);
+      col = col.add(vec3(2.6, 1.45, 0.62).mul(pow(sd, 420)));
+      col = col.add(vec3(0.55, 0.18, 0.1).mul(pow(sd, 12)));
+      // Stars, only well above the afterglow.
+      const star = step(0.9975, fract(sin(dot(floor(d.mul(480)), vec3(12.9898, 78.233, 37.719))).mul(43758.5453)));
+      return col.add(vec3(0.55, 0.45, 0.6).mul(star).mul(smoothstep(0.35, 0.7, h)));
+    })();
+    return m;
+  }, []);
   useEffect(() => () => material.dispose(), [material]);
 
   return (
@@ -1046,94 +1111,48 @@ function Stair({ a }: { a: Assets }) {
 
 // ── The pool ───────────────────────────────────────────────────────────────
 
-function Water() {
-  const material = useMemo(
-    () =>
-      new ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        uniforms: { uTime: { value: 0 }, uSun: { value: SUN_DIR.clone() } },
-        vertexShader: /* glsl */ `
-          varying vec3 vWorld;
-          void main() {
-            vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
-            gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
-          }
-        `,
-        fragmentShader: /* glsl */ `
-          uniform float uTime;
-          uniform vec3 uSun;
-          varying vec3 vWorld;
-
-          float hash21(vec2 p) {
-            p = fract(p * vec2(123.34, 456.21));
-            p += dot(p, p + 45.32);
-            return fract(p.x * p.y);
-          }
-
-          vec3 skyColor(vec3 d) {
-            float h = clamp(d.y, 0.0, 1.0);
-            vec3 c = mix(vec3(1.18, 0.48, 0.28), vec3(0.80, 0.21, 0.40), smoothstep(0.0, 0.12, h));
-            c = mix(c, vec3(0.34, 0.09, 0.30), smoothstep(0.10, 0.36, h));
-            c = mix(c, vec3(0.07, 0.03, 0.14), smoothstep(0.34, 0.82, h));
-            float sd = max(dot(d, uSun), 0.0);
-            c += vec3(2.7, 1.5, 0.65) * pow(sd, 360.0);
-            c += vec3(0.45, 0.13, 0.08) * pow(sd, 11.0);
-            return c;
-          }
-
-          void main() {
-            vec3 view = normalize(cameraPosition - vWorld);
-            vec2 p = vWorld.xz;
-            float t = uTime;
-            float nx = sin(p.x * 1.9 + t * 1.05) * 0.5 + sin(p.y * 3.1 - t * 0.72) * 0.32;
-            float nz = cos(p.y * 2.2 + t * 0.88) * 0.5 + cos(p.x * 2.7 - t * 1.24) * 0.32;
-            vec3 n = normalize(vec3(nx * 0.09, 1.0, nz * 0.09));
-            vec3 r = reflect(-view, n);
-            r.y = abs(r.y);
-            // The sky, compressed to the two bands the water actually sees.
-            vec3 refl = mix(vec3(0.62, 0.2, 0.16), vec3(0.2, 0.06, 0.18),
-                            smoothstep(0.0, 0.3, r.y));
-            refl = mix(refl, vec3(0.06, 0.025, 0.1),
-                       smoothstep(0.28, 0.8, r.y));
-            float fres = pow(1.0 - max(dot(n, view), 0.0), 2.2);
-            vec3 deep = vec3(0.008, 0.085, 0.1);
-            vec3 col = mix(deep, refl, 0.18 + 0.36 * fres);
-            col += vec3(0.02, 0.075, 0.07) * (0.55 + 0.45 * n.x);
-            // The sun's path on the water.
-            float glint = pow(max(dot(r, uSun), 0.0), 300.0);
-            col += vec3(2.2, 1.3, 0.75) * glint * 1.2;
-            // Small, sparse highlights, not a tiled floor.
-            float sparkle = pow(hash21(floor(p * 35.0) + floor(t * 1.5)), 32.0);
-            col += vec3(0.5, 0.62, 0.55) * sparkle * 0.08;
-            // The sun painted on the bottom, seen through the water.
-            vec2 q = vWorld.xz - vec2(${C.POOL_X.toFixed(1)}, ${C.POOL_Z.toFixed(1)});
-            q += vec2(n.x, n.z) * 0.5;
-            float disc = 1.0 - smoothstep(2.7, 3.05, length(q));
-            float sunT = clamp((3.0 - q.y) / 6.0, 0.0, 1.0);
-            vec3 sun = mix(vec3(0.85, 0.05, 0.3), vec3(1.0, 0.5, 0.16), sunT);
-            float f = fract(q.y * 3.4 + 0.15);
-            float slots = smoothstep(0.0, 0.1, f) * (1.0 - smoothstep(0.6, 0.7, f));
-            col = mix(col, sun, disc * slots * 0.82);
-            gl_FragColor = vec4(col, 0.84);
-          }
-        `,
-      }),
-    [],
-  );
-  useEffect(() => () => material.dispose(), [material]);
-  useWorldFrame((state) => {
-    if (FREEZE) return;
-    material.uniforms.uTime.value = state.clock.getElapsedTime();
+// The water, after three.js r188's webgpu_demo_hall: a mirror at the
+// surface (the sunset, the motel, the palms in it), Fresnel-mixed with the
+// pool seen through it, refracted and bluer with depth.
+function Water({ a }: { a: Assets }) {
+  const camera = useThree((s) => s.camera);
+  const normals = useLoader(TextureLoader, "/textures/waternormals.jpg");
+  const water = useMemo(() => {
+    const reflection = tsl.reflector({ resolutionScale: 0.6 });
+    reflection.target.rotateX(-Math.PI / 2);
+    reflection.target.position.set(C.POOL_X, C.WATER_Y, C.POOL_Z);
+    hideWaterFrom(reflection, camera);
+    const { material } = poolWaterMaterial({
+      normals,
+      reflection,
+      scatter: "#3fb7b0",
+      absorb: [0.4, 0.09, 0.08],
+    });
+    return { reflection, material };
+  }, [normals, camera]);
+  useDisposable(water, () => {
+    water.material.dispose();
+    water.reflection.dispose();
   });
 
   return (
-    <mesh
-      position={[C.POOL_X, C.WATER_Y, C.POOL_Z]}
-      rotation={[-Math.PI / 2, 0, 0]}
-      material={material}>
-      <planeGeometry args={[C.POOL_W - 0.16, C.POOL_D - 0.16]} />
-    </mesh>
+    <>
+      <primitive object={water.reflection.target} />
+      <mesh
+        position={[C.POOL_X, C.WATER_Y, C.POOL_Z]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        material={water.material}
+        layers={waterLayers}>
+        <planeGeometry args={[C.POOL_W - 0.02, C.POOL_D - 0.02]} />
+      </mesh>
+      {/* The sun painted on the bottom. */}
+      <mesh
+        position={[C.POOL_X, -C.POOL_DEPTH + 0.005, C.POOL_Z]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        material={a.mats.paintedSun}>
+        <planeGeometry args={[6, 6]} />
+      </mesh>
+    </>
   );
 }
 
@@ -1175,7 +1194,7 @@ function Pool({ a }: { a: Assets }) {
           <boxGeometry args={[b.w, 0.1, b.d]} />
         </mesh>
       ))}
-      <Water />
+      <Water a={a} />
       {/* The diving board, still promising a depth the pool does not have. */}
       <group name="diving-board" position={[C.POOL_X, 0, C.POOL_Z - halfD - 0.6]}>
         <mesh position={[0, 0.2, 0]} material={a.mats.cream} castShadow receiveShadow>

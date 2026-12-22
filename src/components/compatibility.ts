@@ -1,7 +1,9 @@
 // Runtime compatibility checks for Plato's Cove.
 //
 // The experience is a first-person, pointer-lock 3D scene driven by a mouse and
-// a keyboard (WASD). It relies on WebGL and a reasonably capable GPU, so it does
+// a keyboard (WASD). It renders with three.js's WebGPURenderer: WebGPU where
+// the browser has it, WebGL 2 otherwise. It needs one of the two and a
+// reasonably capable GPU, so it does
 // not work on phones/tablets and degrades badly on very weak machines. We detect
 // those cases up front and show a friendly notice instead of a broken scene.
 
@@ -45,11 +47,11 @@ function webGLSupport(): { supported: boolean; software: boolean } {
 
   try {
     const canvas = document.createElement("canvas");
-    const gl = (canvas.getContext("webgl2") ||
-      canvas.getContext("webgl") ||
-      canvas.getContext("experimental-webgl")) as WebGLRenderingContext | null;
+    // WebGPURenderer falls back to WebGL 2, not WebGL 1. (WebGPU itself is
+    // checked separately; this probe also detects software rendering.)
+    const gl = canvas.getContext("webgl2") as WebGL2RenderingContext | null;
 
-    if (!gl) return { supported: false, software: false };
+    if (!gl) return { supported: hasWebGPU(), software: false };
 
     // Detect software / virtualised renderers (SwiftShader, llvmpipe, ANGLE
     // software fallback) which run far too slowly for this scene.
@@ -70,6 +72,10 @@ function webGLSupport(): { supported: boolean; software: boolean } {
   } catch {
     return { supported: false, software: false };
   }
+}
+
+function hasWebGPU(): boolean {
+  return typeof navigator !== "undefined" && "gpu" in navigator;
 }
 
 function looksUnderpowered(): boolean {
@@ -108,9 +114,9 @@ export function detectCompatibilityIssue(): CompatibilityIssue | null {
   if (!supported) {
     return {
       severity: "block",
-      title: "WebGL not available",
+      title: "3D graphics not available",
       message:
-        "Your browser can't run WebGL, which this 3D experience requires. Try a recent version of Chrome, Firefox, Edge, or Safari, and make sure hardware acceleration is enabled in your browser settings.",
+        "Your browser can't run WebGPU or WebGL 2, one of which this 3D experience requires. Try a recent version of Chrome, Firefox, Edge, or Safari, and make sure hardware acceleration is enabled in your browser settings.",
     };
   }
 

@@ -1,4 +1,4 @@
-import { MeshPhysicalMaterial, RepeatWrapping, SRGBColorSpace } from "three";
+import { RepeatWrapping, SRGBColorSpace } from "three";
 import type { Texture } from "three";
 
 // The glazed Tiles105 set used by the platform and the pedestal.
@@ -32,7 +32,12 @@ export function configureRepeatingTexture(
 // Disposes a tiled material together with its cloned map textures. The maps
 // are per-material clones (see makeTiledMaterial), so they must be disposed
 // individually or they leak GPU resources when the material goes away.
-export function disposeTiledMaterial(material: MeshPhysicalMaterial) {
+export function disposeTiledMaterial(material: {
+  map: Texture | null;
+  normalMap: Texture | null;
+  roughnessMap: Texture | null;
+  dispose: () => void;
+}) {
   material.map?.dispose();
   material.normalMap?.dispose();
   material.roughnessMap?.dispose();
