@@ -3,6 +3,7 @@ import { WebGPURenderer } from "three/webgpu";
 import { Canvas } from "@react-three/fiber";
 import { Leva } from "leva";
 
+import FrameLimiter from "./components/FrameLimiter";
 import Scene from "./components/Scene";
 import UI from "./components/UI";
 import LoadingScreen from "./components/LoadingScreen";
@@ -59,8 +60,12 @@ export default function App() {
           await renderer.init();
           return renderer;
         }}
-        dpr={[1, 2]}
+        // Pixels are the main GPU cost: 1.5 on Retina is about half the work
+        // of 2, and the MSAA and SMAA keep the edges clean.
+        dpr={[1, 1.5]}
+        frameloop="demand"
         style={{ background: "#000", width: "100vw", height: "100vh" }}>
+        <FrameLimiter />
         <Scene />
       </Canvas>
       <UI />
