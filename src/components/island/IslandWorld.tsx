@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { useLoader } from "@react-three/fiber";
 import { useWorldFrame } from "../WorldActive";
 import {
+  type DirectionalLight,
   MathUtils,
   Mesh,
   PlaneGeometry,
@@ -40,7 +41,6 @@ import {
 // The island: procedural sky, endless ocean, the tiled platform with its pool,
 // set dressing and the boombox, lit by a low pink sun.
 export default function IslandWorld({ active }: { active: boolean }) {
-
   const lights = useControls("Lights", {
     ambientColor: "#b792c4",
     ambientIntensity: { value: 0.6, min: 0, max: 5, step: 0.1 },
@@ -98,6 +98,17 @@ export default function IslandWorld({ active }: { active: boolean }) {
     sky.uTime.value = state.clock.getElapsedTime();
   });
 
+  // Nothing that casts a shadow here moves, so the shadow map is drawn once
+  // and kept, not redrawn for the view and each mirror every frame. Something
+  // that moves and casts would need `needsUpdate` set as it goes.
+  const sun = useRef<DirectionalLight>(null);
+  useLayoutEffect(() => {
+    const shadow = sun.current?.shadow;
+    if (!shadow) return;
+    shadow.autoUpdate = false;
+    shadow.needsUpdate = true;
+  });
+
   return (
     <group name="island-world">
       <primitive object={skyMesh} />
@@ -121,6 +132,7 @@ export default function IslandWorld({ active }: { active: boolean }) {
         position={[-260, 300, 330]}
       />
       <directionalLight
+        ref={sun}
         name="directional-light"
         color={lights.dirColor}
         intensity={lights.dirIntensity}
