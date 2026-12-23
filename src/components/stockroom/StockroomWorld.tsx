@@ -15,7 +15,7 @@ import DoorTrigger from "../DoorTrigger";
 import MallDoor from "../mall/MallDoor";
 import type { FeedTextures } from "../IslandFeed";
 import { markWorldReady } from "../worldStore";
-import { Crt } from "../cave/CaveWorld";
+import Crt from "../cave/Crt";
 import {
   CRT_FEED,
   createSharedCrtUniforms,
@@ -394,7 +394,7 @@ function LotSigns() {
 
 // The way back: the other side of the cave's staff door, with a sign.
 function StockroomDoor() {
-  const { scene } = useGLTF("/models/door/door.glb");
+  const { scene } = useGLTF("/models/furniture/door.glb");
   const door = useMemo(() => scene.clone(true), [scene]);
   const sign = useMemo(() => {
     const canvas = document.createElement("canvas");
@@ -520,8 +520,8 @@ function Door11() {
 // The clerk's desk: a folding table with a CRT turned to the empty chair,
 // still showing the island, and a tent card for whoever comes in.
 function Desk({ feed }: { feed: FeedTextures | null }) {
-  const { scene: tableScene } = useGLTF("/models/desk/plastic-table.glb");
-  const { scene: chairScene } = useGLTF("/models/chair/platic-chair.glb");
+  const { scene: tableScene } = useGLTF("/models/furniture/table.glb");
+  const { scene: chairScene } = useGLTF("/models/furniture/chair.glb");
   const table = useMemo(() => tableScene.clone(true), [tableScene]);
   const chair = useMemo(() => chairScene.clone(true), [chairScene]);
   const shared = useMemo(() => createSharedCrtUniforms(), []);

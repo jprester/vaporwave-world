@@ -16,7 +16,7 @@ import {
   SRGBColorSpace,
   type Texture,
 } from "three";
-import { Crt } from "../cave/CaveWorld";
+import Crt from "../cave/Crt";
 import { CRT_FEED, createSharedCrtUniforms } from "../cave/crtMaterial";
 import type { FeedTextures } from "../IslandFeed";
 import { MODEL, useFittedModel, type FittedModel } from "../stockroom/models";
@@ -521,7 +521,7 @@ function SunsetWindow() {
 
 // Boomboxes, stacked, the island's model.
 function MusicBoxWindow() {
-  const boombox = useFittedModel("/models/misc/retro-boombox.002.glb", 0.5);
+  const boombox = useFittedModel("/models/furniture/boombox.glb", 0.46);
   const m = useMaterials(
     () => ({ plinth: new MeshStandardMaterial({ color: "#1b1a22", roughness: 0.4 }) }),
     [],
@@ -532,14 +532,14 @@ function MusicBoxWindow() {
         <boxGeometry args={[3, 0.6, 1.2]} />
       </mesh>
       {[
-        [-0.8, 0.6],
-        [0.8, 0.6],
+        [-0.97, 0.6],
+        [0.97, 0.6],
         [0, 0.6],
-        [-0.4, 1.1],
-        [0.4, 1.1],
-        [0, 1.6],
+        [-0.485, 1.06],
+        [0.485, 1.06],
+        [0, 1.52],
       ].map(([x, y], i) => (
-        <Fitted key={i} model={boombox} position={[x, y, 0]} rotation={[0, Math.PI, 0]} />
+        <Fitted key={i} model={boombox} position={[x, y, 0]} />
       ))}
     </group>
   );
@@ -573,7 +573,7 @@ function TvWindow({ shared, feed }: { shared: Shared; feed: FeedTextures | null 
       ))}
       {sets.map(([x, y], i) => (
         <group key={i} position={[x, y + 0.03, -1.0]} scale={0.55}>
-          <Crt shared={uniforms} seed={40 + i} mode={CRT_FEED} bodyColor={i % 3 ? "#2c2a31" : "#c4b9a4"} />
+          <Crt shared={uniforms} seed={40 + i} mode={CRT_FEED} bodyColor={i % 3 ? "#2c2a31" : "#c4b9a4"} design={i % 3 ? "button" : "dial"} />
         </group>
       ))}
       {/* The sets' glow, from inside the shop. */}
@@ -588,7 +588,7 @@ function TvWindow({ shared, feed }: { shared: Shared; feed: FeedTextures | null 
 function Agency({ shared }: { shared: Shared }) {
   // Fitted at the island's own size; the model's group scales it down.
   const column = useFittedModel(MODEL.column, 10);
-  const { scene: chairScene } = useGLTF("/models/chair/platic-chair.glb");
+  const { scene: chairScene } = useGLTF("/models/furniture/chair.glb");
   const chair = useMemo(() => chairScene.clone(true), [chairScene]);
   const m = useMaterials(
     () => ({

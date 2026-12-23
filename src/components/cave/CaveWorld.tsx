@@ -15,6 +15,7 @@ import {
 } from "three";
 import type { FeedTextures } from "../IslandFeed";
 import DoorTrigger from "../DoorTrigger";
+import Crt from "./Crt";
 import MallDoor from "../mall/MallDoor";
 import { setListenerPose, setTvSource } from "../musicStore";
 import { markWorldReady } from "../worldStore";
@@ -22,7 +23,6 @@ import {
   CRT_FEED,
   CRT_NO_SIGNAL,
   CRT_STATIC,
-  createCrtMaterial,
   createSharedCrtUniforms,
   type SharedCrtUniforms,
 } from "./crtMaterial";
@@ -35,7 +35,6 @@ import {
   CAVE_DOOR_Z,
   CHAIR_ROWS_Z,
   CHAIR_SEATS_X,
-  CRT_D,
   CRT_H,
   CRT_W,
   MALL_DOOR_X,
@@ -332,64 +331,6 @@ const BEIGE = "#c4b9a4";
 const CHARCOAL = "#2c2a31";
 const SMOKE = "#6b6570";
 
-// One CRT television. The screen faces +z in local space.
-export function Crt({
-  shared,
-  seed,
-  mode,
-  bodyColor,
-}: {
-  shared: SharedCrtUniforms;
-  seed: number;
-  mode: number;
-  bodyColor: string;
-}) {
-  const screenMaterial = useMemo(
-    () => createCrtMaterial(shared, seed, mode),
-    [shared, seed, mode],
-  );
-  const bodyMaterial = useMemo(
-    () =>
-      new MeshStandardMaterial({
-        color: bodyColor,
-        roughness: 0.55,
-        metalness: 0.05,
-      }),
-    [bodyColor],
-  );
-  useEffect(
-    () => () => {
-      screenMaterial.dispose();
-      bodyMaterial.dispose();
-    },
-    [screenMaterial, bodyMaterial],
-  );
-
-  return (
-    <group>
-      <mesh position={[0, CRT_H / 2, 0]} material={bodyMaterial}>
-        <boxGeometry args={[CRT_W, CRT_H, CRT_D * 0.55]} />
-      </mesh>
-      {/* Tapered tube housing at the back. */}
-      <mesh
-        position={[0, CRT_H * 0.46, -CRT_D * 0.4]}
-        material={bodyMaterial}>
-        <boxGeometry args={[CRT_W * 0.72, CRT_H * 0.78, CRT_D * 0.35]} />
-      </mesh>
-      <mesh
-        position={[-CRT_W * 0.07, CRT_H * 0.53, CRT_D * 0.275 + 0.004]}
-        material={screenMaterial}>
-        <planeGeometry args={[CRT_W * 0.72, CRT_H * 0.74]} />
-      </mesh>
-      {/* Power LED. */}
-      <mesh position={[CRT_W * 0.4, CRT_H * 0.14, CRT_D * 0.275 + 0.004]}>
-        <circleGeometry args={[0.025, 10]} />
-        <meshBasicMaterial color={[3, 0.3, 0.2]} toneMapped={false} />
-      </mesh>
-    </group>
-  );
-}
-
 function wallScreenMode(i: number) {
   if (i === 3 || i === 11) return CRT_STATIC;
   if (i === 8) return CRT_NO_SIGNAL;
@@ -427,6 +368,7 @@ function VideoWall({ shared }: { shared: SharedCrtUniforms }) {
             seed={i * 1.37}
             mode={wallScreenMode(i)}
             bodyColor={bodyColor}
+            design={bodyColor === BEIGE ? "dial" : "button"}
           />
         </group>,
       );
@@ -505,6 +447,8 @@ function AvCart({
           seed={seed}
           mode={CRT_FEED}
           bodyColor={seed % 2 ? BEIGE : CHARCOAL}
+          design={seed % 2 ? "dial" : "button"}
+          antenna
         />
       </group>
     </group>
@@ -514,7 +458,7 @@ function AvCart({
 // Rows of plastic chairs facing the screens. One chair in the back row has
 // been turned around to face the door.
 function Chairs() {
-  const { scene } = useGLTF("/models/chair/platic-chair.glb");
+  const { scene } = useGLTF("/models/furniture/chair.glb");
   const chairs = useMemo(() => {
     const out: { key: string; x: number; z: number; yaw: number; object: Group }[] = [];
     let n = 0;
@@ -553,7 +497,7 @@ function Chairs() {
 }
 
 function CaveDoor() {
-  const { scene } = useGLTF("/models/door/door.glb");
+  const { scene } = useGLTF("/models/furniture/door.glb");
   const door = useMemo(() => scene.clone(true), [scene]);
   return (
     <primitive
@@ -619,7 +563,7 @@ function ExitSign() {
 // The staff door in the north wall, beside the screens. Cold light leaks out
 // from under it onto the carpet: there's something lit behind it.
 function StaffDoor() {
-  const { scene } = useGLTF("/models/door/door.glb");
+  const { scene } = useGLTF("/models/furniture/door.glb");
   const door = useMemo(() => scene.clone(true), [scene]);
   const { plaque, spill, gap } = useMemo(() => {
     const canvas = document.createElement("canvas");
@@ -715,7 +659,7 @@ function StaffDoor() {
 // The motel door in the east wall. Unlike everything else in the cave, the
 // light under this one is the colour of late afternoon.
 function MotelDoor() {
-  const { scene } = useGLTF("/models/door/door.glb");
+  const { scene } = useGLTF("/models/furniture/door.glb");
   const door = useMemo(() => scene.clone(true), [scene]);
   const { plaque, spill, gap } = useMemo(() => {
     const canvas = document.createElement("canvas");
@@ -823,5 +767,5 @@ function MotelDoor() {
   );
 }
 
-useGLTF.preload("/models/chair/platic-chair.glb");
-useGLTF.preload("/models/door/door.glb");
+useGLTF.preload("/models/furniture/chair.glb");
+useGLTF.preload("/models/furniture/door.glb");

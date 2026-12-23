@@ -14,6 +14,8 @@ declare global {
     travel?: (to?: WorldId) => void;
     // QA: the current world's doors (see Level.doors in levels.ts).
     qa_doors?: () => string;
+    // Tools: set the camera's vertical field of view and hide objects by name.
+    qa_view?: (fov: number, hide: string[]) => void;
     // QA: draw calls, triangles and GPU memory counts over one frame.
     qa_renderInfo?: () => Promise<string>;
     setFeedSegment?: (index: number | null) => void;

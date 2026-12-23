@@ -39,7 +39,9 @@ export const PEDESTAL_DEPTH = 4.2;
 export const PEDESTAL_CENTER_X = -13;
 export const PEDESTAL_CENTER_Z = -13.5;
 
-export const DOOR_X = -9;
+// Just left of the middle, clear of the pedestal in the opening view: it
+// stands against the sun's light on the water.
+export const DOOR_X = -4.5;
 export const DOOR_Z = -FLOOR_DEPTH / 2 + 0.5;
 
 // The mall entrance: a glass shop door standing on the east edge, between

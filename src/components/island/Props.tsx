@@ -69,7 +69,7 @@ export function WomanStatue() {
 }
 
 export function FloorDoor() {
-  const scene = useClone("/models/door/door.glb");
+  const scene = useClone("/models/furniture/door.glb");
   return (
     <primitive
       name="floor-door"

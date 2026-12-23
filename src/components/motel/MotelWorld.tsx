@@ -1599,12 +1599,12 @@ function cleanClone(source: Group) {
 }
 
 function PoolsideTable({ a }: { a: Assets }) {
-  const { scene: tableScene } = useGLTF("/models/desk/plastic-table.glb");
-  const { scene: chairScene } = useGLTF("/models/chair/platic-chair.glb");
+  const { scene: tableScene } = useGLTF("/models/furniture/table.glb");
+  const { scene: chairScene } = useGLTF("/models/furniture/chair.glb");
   const table = useMemo(() => cleanClone(tableScene), [tableScene]);
   const chairA = useMemo(() => cleanClone(chairScene), [chairScene]);
   const chairB = useMemo(() => cleanClone(chairScene), [chairScene]);
-  const { scene: boomboxScene } = useGLTF("/models/misc/retro-boombox.002.glb");
+  const { scene: boomboxScene } = useGLTF("/models/furniture/boombox.glb");
   const boombox = useMemo(() => cleanClone(boomboxScene), [boomboxScene]);
   const tableRef = useRef<Group>(null);
   const [top, setTop] = useState(0.75);
@@ -1800,9 +1800,9 @@ function Venus() {
 useGLTF.preload(MODEL.door);
 useGLTF.preload(MODEL.helios);
 useGLTF.preload(MODEL.venus);
-useGLTF.preload("/models/desk/plastic-table.glb");
-useGLTF.preload("/models/chair/platic-chair.glb");
-useGLTF.preload("/models/misc/retro-boombox.002.glb");
+useGLTF.preload("/models/furniture/table.glb");
+useGLTF.preload("/models/furniture/chair.glb");
+useGLTF.preload("/models/furniture/boombox.glb");
 
 // ── The pool plant ──────────────────────────────────────────────────────────
 

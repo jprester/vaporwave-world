@@ -19,7 +19,7 @@ import { tsl, type N } from "../tsl";
 import DoorTrigger from "../DoorTrigger";
 import type { FeedTextures } from "../IslandFeed";
 import { markWorldReady } from "../worldStore";
-import { Crt } from "../cave/CaveWorld";
+import Crt from "../cave/Crt";
 import { CRT_FEED, createSharedCrtUniforms } from "../cave/crtMaterial";
 import { MODEL, useFittedModel } from "../stockroom/models";
 import { FittedPrimitive, Tag, usePalletGeometry } from "../stockroom/Stock";
@@ -1121,7 +1121,7 @@ function Gallery({ a }: { a: Assets }) {
 // recorder drawing a flat line, a mug, and the card.
 function ControlDesk({ a, feed }: { a: Assets; feed: FeedTextures | null }) {
   const { mats } = a;
-  const { scene: chairScene } = useGLTF("/models/chair/platic-chair.glb");
+  const { scene: chairScene } = useGLTF("/models/furniture/chair.glb");
   const chair = useMemo(() => {
     const c = chairScene.clone(true);
     c.position.set(0, 0, 0);
