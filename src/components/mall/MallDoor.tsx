@@ -1,18 +1,24 @@
 import { useEffect, useMemo } from "react";
+import { useGLTF, useTexture } from "@react-three/drei";
 import {
   CanvasTexture,
+  Color,
   DoubleSide,
-  MeshBasicMaterial,
   MeshStandardMaterial,
+  PlaneGeometry,
   SRGBColorSpace,
+  type Material,
+  type Mesh,
 } from "three";
+import { CONCOURSE_PHOTO, createConcourseMaterial } from "./concourseMaterial";
 
-// A shopping-centre entrance: a pair of bronze-framed glass doors with push
-// bars, the centre's name in vinyl on the glass and a "closed" card hanging
-// inside. One stands in each world and leads to the mall. Through the glass
-// it's always night: a dark concourse with a few signs still lit, out of
-// focus. On the island the door stands on its own, so the night is there
-// from behind too (and the lettering reads backwards).
+// A shopping-centre entrance: a pair of bronze and brass glass doors (modelled
+// in scripts/models/build.py), whose pull handles are the two halves of a
+// setting sun, the centre's name in vinyl on the glass and a "closed" card
+// hanging inside. One stands in each world and leads to the mall, which is
+// what you see through the glass (concourseMaterial.ts): the concourse at
+// night, with a few signs still lit. On the island the door stands on its
+// own, so the mall is there from behind too.
 //
 // Inside the mall the same door, without the night behind it, is the travel
 // agency's shop door.
@@ -21,8 +27,19 @@ const ENTRANCE_VINYL = ["THE AGORA", "SHOPPING & LEISURE", "OPEN 7 DAYS · 10–
 
 export const MALL_DOOR_WIDTH = 2.3;
 export const MALL_DOOR_HEIGHT = 3.2;
-const LEAF_HEIGHT = 2.5;
-const FRAME = 0.1;
+// The middle of each leaf's glass, and just in front of its panes (which are
+// at z = ±0.02, with the card and the night between them).
+const LEAF_X = 0.528;
+const VINYL_Z = 0.024;
+// Its y starts at the floor, as concourseMaterial expects.
+const NIGHT_PLANE = new PlaneGeometry(MALL_DOOR_WIDTH - 0.04, MALL_DOOR_HEIGHT - 0.04).translate(
+  0,
+  MALL_DOOR_HEIGHT / 2,
+  0,
+);
+// Enough light of its own for the lettering to read against the neon.
+const LETTER_GLOW = new Color(0.5, 0.42, 0.4);
+const DOOR_MODEL = "/models/furniture/mall-door.glb";
 
 interface Props {
   x: number;
@@ -36,7 +53,7 @@ interface Props {
   vinyl?: string[];
   // The card hanging inside the left leaf, or none.
   card?: string | null;
-  // Paint a dark concourse behind the glass (in a wall, or freestanding) or
+  // Show the dark concourse behind the glass (in a wall, or freestanding) or
   // leave the glass clear (a shop door in the mall).
   night?: boolean;
 }
@@ -51,19 +68,22 @@ export default function MallDoor({
   card = "SORRY, WE'RE CLOSED",
   night = true,
 }: Props) {
+  const { nodes } = useGLTF(DOOR_MODEL);
+  const concourse = useTexture(CONCOURSE_PHOTO);
   // Compare the lettering by content, so a fresh array doesn't rebuild it.
   const vinylKey = vinyl.join("\n");
   const m = useMemo(() => {
-    const frame = new MeshStandardMaterial({
-      color: "#4a3f36",
-      metalness: 0.75,
-      roughness: 0.35,
+    const bronze = new MeshStandardMaterial({
+      color: "#5b4a3d",
+      metalness: 0.4,
+      roughness: 0.38,
     });
-    const chrome = new MeshStandardMaterial({
-      color: "#d9d6d2",
-      metalness: 1,
-      roughness: 0.18,
+    const brass = new MeshStandardMaterial({
+      color: "#d9a860",
+      metalness: 0.5,
+      roughness: 0.28,
     });
+    const seal = new MeshStandardMaterial({ color: "#141316", roughness: 0.8 });
     const glass = new MeshStandardMaterial({
       color: "#a9c4d4",
       metalness: 0.4,
@@ -75,6 +95,7 @@ export default function MallDoor({
     });
     const transomVinyl = new MeshStandardMaterial({
       map: vinylTexture([transom], 1024, 160, 92),
+      emissive: LETTER_GLOW,
       transparent: true,
       alphaTest: 0.3,
       roughness: 0.6,
@@ -82,6 +103,7 @@ export default function MallDoor({
     });
     const leafVinyl = new MeshStandardMaterial({
       map: vinylTexture(vinylKey.split("\n"), 512, 256, 34),
+      emissive: LETTER_GLOW,
       transparent: true,
       alphaTest: 0.3,
       roughness: 0.6,
@@ -91,110 +113,71 @@ export default function MallDoor({
       ? new MeshStandardMaterial({ map: cardTexture(card), roughness: 0.7 })
       : null;
     const backing = night
-      ? new MeshBasicMaterial({ map: nightTexture(), side: DoubleSide })
+      ? createConcourseMaterial(concourse)
       : null;
-    return { frame, chrome, glass, transomVinyl, leafVinyl, closed, backing };
-  }, [transom, vinylKey, card, night]);
+    return { bronze, brass, seal, glass, transomVinyl, leafVinyl, closed, backing };
+  }, [transom, vinylKey, card, night, concourse]);
 
   useEffect(
     () => () =>
       Object.values(m).forEach((mat) => {
         if (!mat) return;
-        mat.map?.dispose();
+        if ("map" in mat) mat.map?.dispose();
         mat.dispose();
       }),
     [m],
   );
 
-  const half = MALL_DOOR_WIDTH / 2;
-  const leafW = (MALL_DOOR_WIDTH - FRAME * 2) / 2;
+  const part = (name: string, material: Material) => {
+    const mesh = nodes[name] as Mesh;
+    return (
+      <mesh
+        geometry={mesh.geometry}
+        position={mesh.position}
+        quaternion={mesh.quaternion}
+        scale={mesh.scale}
+        material={material}
+        castShadow={name === "Bronze" || name === "Brass"}
+      />
+    );
+  };
   const [nx, nz] = normal;
   return (
     <group
       name="mall-door"
       position={[x, y, z]}
       rotation={[0, Math.atan2(nx, nz), 0]}>
-      {/* Frame: jambs, head, transom bar, centre stiles, bottom rail. */}
-      {[-1, 1].map((s) => (
-        <mesh
-          key={s}
-          position={[s * (half - FRAME / 2), MALL_DOOR_HEIGHT / 2, 0]}
-          material={m.frame}
-          castShadow>
-          <boxGeometry args={[FRAME, MALL_DOOR_HEIGHT, 0.2]} />
-        </mesh>
-      ))}
+      {part("Bronze", m.bronze)}
+      {part("Brass", m.brass)}
+      {part("Seal", m.seal)}
+      {part("Glass", m.glass)}
       <mesh
-        position={[0, MALL_DOOR_HEIGHT - FRAME / 2, 0]}
-        material={m.frame}
-        castShadow>
-        <boxGeometry args={[MALL_DOOR_WIDTH, FRAME, 0.2]} />
-      </mesh>
-      <mesh position={[0, LEAF_HEIGHT, 0]} material={m.frame} castShadow>
-        <boxGeometry args={[MALL_DOOR_WIDTH, 0.09, 0.16]} />
-      </mesh>
-      <mesh position={[0, LEAF_HEIGHT / 2, 0]} material={m.frame}>
-        <boxGeometry args={[0.08, LEAF_HEIGHT, 0.12]} />
-      </mesh>
-      <mesh position={[0, 0.07, 0]} material={m.frame}>
-        <boxGeometry args={[MALL_DOOR_WIDTH, 0.14, 0.14]} />
-      </mesh>
-      {/* Glass: two leaves and the transom light. */}
-      <mesh position={[0, LEAF_HEIGHT / 2, 0]} material={m.glass}>
-        <planeGeometry args={[MALL_DOOR_WIDTH - FRAME * 2, LEAF_HEIGHT]} />
-      </mesh>
-      <mesh
-        position={[0, (LEAF_HEIGHT + MALL_DOOR_HEIGHT - FRAME) / 2, 0]}
-        material={m.glass}>
-        <planeGeometry
-          args={[MALL_DOOR_WIDTH - FRAME * 2, MALL_DOOR_HEIGHT - FRAME - LEAF_HEIGHT]}
-        />
-      </mesh>
-      <mesh
-        position={[0, (LEAF_HEIGHT + MALL_DOOR_HEIGHT - FRAME) / 2, 0.012]}
+        position={[0, 2.825, VINYL_Z]}
         material={m.transomVinyl}>
         <planeGeometry args={[1.9, 0.3]} />
       </mesh>
-      <mesh position={[leafW / 2, 1.55, 0.012]} material={m.leafVinyl}>
+      <mesh position={[LEAF_X, 1.72, VINYL_Z]} material={m.leafVinyl}>
         <planeGeometry args={[0.8, 0.4]} />
       </mesh>
-      {/* Push bars on both faces. */}
-      {[-1, 1].map((s) =>
-        [-1, 1].map((face) => (
-          <group key={`${s}${face}`} position={[s * leafW * 0.5, 1.05, face * 0.11]}>
-            <mesh rotation={[0, 0, Math.PI / 2]} material={m.chrome}>
-              <cylinderGeometry args={[0.022, 0.022, leafW * 0.75, 10]} />
-            </mesh>
-            {[-1, 1].map((e) => (
-              <mesh
-                key={e}
-                position={[e * leafW * 0.33, 0, -face * 0.04]}
-                rotation={[Math.PI / 2, 0, 0]}
-                material={m.chrome}>
-                <cylinderGeometry args={[0.014, 0.014, 0.08, 8]} />
-              </mesh>
-            ))}
-          </group>
-        )),
-      )}
       {m.closed && (
-        <group position={[-leafW / 2, 1.62, -0.03]} rotation={[0, 0, 0.04]}>
+        <group position={[-LEAF_X, 1.72, 0.012]} rotation={[0, 0, 0.04]}>
           <mesh material={m.closed}>
             <planeGeometry args={[0.42, 0.21]} />
           </mesh>
-          <mesh position={[0, 0.25, 0]} material={m.frame}>
+          <mesh position={[0, 0.25, 0]} material={m.seal}>
             <boxGeometry args={[0.004, 0.3, 0.004]} />
           </mesh>
         </group>
       )}
       {m.backing && (
-        <mesh position={[0, MALL_DOOR_HEIGHT / 2, -0.07]} material={m.backing}>
-          <planeGeometry args={[MALL_DOOR_WIDTH - 0.04, MALL_DOOR_HEIGHT - 0.04]} />
-        </mesh>
+        <mesh geometry={NIGHT_PLANE} material={m.backing} />
       )}
     </group>
   );
 }
+
+useGLTF.preload(DOOR_MODEL);
+useTexture.preload(CONCOURSE_PHOTO);
 
 // White vinyl lettering, centred, one size for the first line and smaller
 // for the rest.
@@ -240,63 +223,14 @@ function cardTexture(text: string) {
   ctx.fillStyle = "#b8324a";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  const [first, ...rest] = text.split(", ");
+  // Two lines: broken at the comma, or else at the space nearest the middle.
+  const spaces = [...text.matchAll(/ /g)].map((m) => m.index);
+  const comma = text.indexOf(", ") + 1;
+  const mid = text.length / 2;
+  const at = comma || spaces.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0];
+  const lines = at ? [text.slice(0, at), text.slice(at + 1)] : [text];
   ctx.font = 'bold 30px "Helvetica Neue", Helvetica, Arial, sans-serif';
-  ctx.fillText(rest.length ? `${first},` : first, 128, rest.length ? 46 : 64);
-  if (rest.length) ctx.fillText(rest.join(", "), 128, 84);
-  const t = new CanvasTexture(canvas);
-  t.colorSpace = SRGBColorSpace;
-  return t;
-}
-
-// The concourse at night through the glass, out of focus: a dark blue depth,
-// a pale streak of wet floor, and the blurred discs of the few signs left on.
-function nightTexture() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 384;
-  const ctx = canvas.getContext("2d")!;
-  const g = ctx.createLinearGradient(0, 0, 0, 384);
-  g.addColorStop(0, "#0b0f22");
-  g.addColorStop(0.55, "#141a33");
-  g.addColorStop(0.72, "#1d2141");
-  g.addColorStop(1, "#0a0c18");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 256, 384);
-  // Moonlight from the skylight, falling down the middle.
-  const moon = ctx.createRadialGradient(140, 60, 0, 140, 60, 180);
-  moon.addColorStop(0, "rgba(120,150,220,0.28)");
-  moon.addColorStop(1, "rgba(120,150,220,0)");
-  ctx.fillStyle = moon;
-  ctx.fillRect(0, 0, 256, 384);
-  const blobs: [number, number, number, string][] = [
-    [48, 150, 26, "255,92,176"],
-    [70, 158, 16, "255,140,200"],
-    [205, 140, 22, "70,230,220"],
-    [176, 210, 14, "255,190,120"],
-    [118, 190, 10, "255,92,176"],
-    [228, 250, 12, "160,130,255"],
-  ];
-  for (const [bx, by, r, rgb] of blobs) {
-    const b = ctx.createRadialGradient(bx, by, 0, bx, by, r);
-    b.addColorStop(0, `rgba(${rgb},0.85)`);
-    b.addColorStop(0.6, `rgba(${rgb},0.45)`);
-    b.addColorStop(1, `rgba(${rgb},0)`);
-    ctx.fillStyle = b;
-    ctx.fillRect(bx - r, by - r, r * 2, r * 2);
-    // Their reflections in the wet floor, stretched and fainter.
-    const ry = 384 - (by - 120) * 0.5 - 70;
-    const rb = ctx.createRadialGradient(bx, ry, 0, bx, ry, r * 0.8);
-    rb.addColorStop(0, `rgba(${rgb},0.3)`);
-    rb.addColorStop(1, `rgba(${rgb},0)`);
-    ctx.save();
-    ctx.translate(bx, ry);
-    ctx.scale(0.7, 1.8);
-    ctx.translate(-bx, -ry);
-    ctx.fillStyle = rb;
-    ctx.fillRect(bx - r, ry - r, r * 2, r * 2);
-    ctx.restore();
-  }
+  lines.forEach((line, i) => ctx.fillText(line, 128, lines.length > 1 ? 46 + i * 38 : 64, 224));
   const t = new CanvasTexture(canvas);
   t.colorSpace = SRGBColorSpace;
   return t;

@@ -88,8 +88,8 @@ const PROGRAM: (Shot | StandBy)[] = [
   },
   {
     kind: "shot",
-    position: [-8, 6.9, -13],
-    lookAt: [-9, 7.2, -24.5],
+    position: [-3.5, 6.9, -13],
+    lookAt: [-4.5, 7.2, -24.5],
     drift: [0, 0, -0.25],
     caption: "The door is still open",
     seconds: 7,

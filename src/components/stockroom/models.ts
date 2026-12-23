@@ -49,5 +49,5 @@ export const MODEL = {
   venus: "/models/statue/woman1_aiSkin1_0.001.glb",
   helios: "/models/statue/helios_vaporwave_bust.glb",
   column: "/models/misc/doric_pillar.glb",
-  door: "/models/door/door.glb",
+  door: "/models/furniture/door.glb",
 };

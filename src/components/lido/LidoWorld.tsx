@@ -1108,7 +1108,7 @@ function LidoDoor() {
 }
 
 function Entrance({ a }: { a: Assets }) {
-  const chair = useFittedModel("/models/chair/platic-chair.glb", 0.85);
+  const chair = useFittedModel("/models/furniture/chair.glb", 0.85);
   const { KIOSK_X0: x0, KIOSK_X1: x1, KIOSK_Z0: z0, KIOSK_Z1: z1 } = C;
   const kh = 2.7; // kiosk height
   const winZ0 = z0 + 0.4;

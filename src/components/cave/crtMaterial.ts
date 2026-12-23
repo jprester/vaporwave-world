@@ -120,7 +120,7 @@ export function createCrtMaterial(shared: SharedCrtUniforms, seed: number, mode:
     col = col.mul(bar.mul(0.18).add(1));
     col = col.add(hash(st.mul(400).add(t)).sub(0.5).mul(0.04));
     // Darkened tube edges.
-    const e = smoothstep(vec2(0), vec2(0.07), st).mul(smoothstep(vec2(0), vec2(0.07), float(1).sub(st)));
+    const e = smoothstep(vec2(0), vec2(0.045), st).mul(smoothstep(vec2(0), vec2(0.045), float(1).sub(st)));
     col = col.mul(e.x).mul(e.y);
     return vec4(max(col, 0).mul(brightness).mul(inside), 1);
   })();

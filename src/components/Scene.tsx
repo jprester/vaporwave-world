@@ -279,6 +279,15 @@ export default function Scene() {
 
     window.travel = travel;
     window.qa_doors = () => JSON.stringify(LEVELS[getSnapshot().world].doors);
+    window.qa_view = (fov, hide) => {
+      const c = camera as PerspectiveCamera;
+      c.fov = fov;
+      c.updateProjectionMatrix();
+      for (const name of hide) {
+        const o = scene.getObjectByName(name);
+        if (o) o.visible = false;
+      }
+    };
     // Draw calls and triangles over one whole frame (every pass),
     // plus the GPU memory counts.
     window.qa_renderInfo = async () => {
@@ -304,7 +313,7 @@ export default function Scene() {
       stats.autoReset = true;
       return JSON.stringify(info);
     };
-  }, [gl, playerSnapshot]);
+  }, [gl, camera, scene, playerSnapshot]);
 
   const otherRefs = useMemo(
     () => WORLD_SLOTS.filter((s) => s.id !== "island").map((s) => groupRefs[s.id]),

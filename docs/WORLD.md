@@ -250,6 +250,14 @@ a door back to each, so it's the hub:
   - **Concept art** (see the surprise-round skill) is not a game asset: it
     lives in `docs/concept/`, outside `public/`, as JPEG ≤ 1280 px wide.
 
+  - **The game's own models:** the door, chair, table, boombox,
+    the two televisions (`cave/Crt.tsx`) and the mall's doors
+    (`public/models/furniture/`) are built by `scripts/models/build.py`
+    in Blender; change them there and run `scripts/models/build.sh`, not by
+    editing the GLBs. Their fronts face +z, they stand on y = 0, and their
+    bounds are fixed in `SIZE`, because the worlds hang plaques, tags and
+    lights on them. Prefer adding a model there to downloading one.
+
   `stockroom/models.ts` has `useFittedModel` to clone a GLB at a given
   height, standing on y = 0.
 - **Rendering:** three r188's `WebGPURenderer` (WebGPU, or WebGL2 where the
@@ -444,13 +452,14 @@ behind grey doors. It was too niche and too close to the island, and was
 replaced; its plumbing stayed.)
 
 - **The mall entrance.** The island, the cave and the stockroom each get
-  one more door: a shopping centre's glass entrance, bronze frame and push
-  bars, "THE AGORA · SHOPPING & LEISURE · OPEN 7 DAYS · 10–21" in vinyl, and
-  a "SORRY, WE'RE CLOSED" card hanging inside. Behind the glass it's always
-  night: a dark concourse with the blurred discs of a few lit signs and
-  their reflections in a wet floor. On the island the door stands on its
-  own on the east edge, between two columns, so from behind you see the
-  night too and the lettering reads backwards. In the cave it's on the west
+  one more door: a shopping centre's glass entrance, bronze and brass,
+  its pull handles the two halves of a setting sun, "THE AGORA · SHOPPING & LEISURE · OPEN 7 DAYS · 10–21" in vinyl, and
+  a "SORRY, WE'RE CLOSED" card hanging inside. Through the glass you
+  see the mall itself at night, in depth and in a neon haze
+  (`mall/concourseMaterial.ts`, from a photograph of the real room; retake
+  it with `scripts/photograph-mall.mjs` when the mall changes). On the
+  island the door stands on its own on the east edge, between two columns,
+  and the mall is there from behind too. In the cave it's on the west
   wall near the entrance; in the stockroom, in the north wall behind the
   spare suns.
 - **The Agora** is a 36 × 64 m shopping centre after closing:

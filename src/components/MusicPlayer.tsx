@@ -66,9 +66,9 @@ function DistanceVolume({ active }: { active: boolean }) {
 }
 
 export default function MusicPlayer({ active }: { active: boolean }) {
-  const { scene: tableScene } = useGLTF("/models/desk/plastic-table.glb");
-  const { scene: boomboxScene } = useGLTF("/models/misc/retro-boombox.002.glb");
-  const { scene: chairScene } = useGLTF("/models/chair/platic-chair.glb");
+  const { scene: tableScene } = useGLTF("/models/furniture/table.glb");
+  const { scene: boomboxScene } = useGLTF("/models/furniture/boombox.glb");
+  const { scene: chairScene } = useGLTF("/models/furniture/chair.glb");
 
   const tableRef = useRef<Group>(null);
   const [tableTopY, setTableTopY] = useState<number | null>(null);
@@ -113,6 +113,6 @@ export default function MusicPlayer({ active }: { active: boolean }) {
   );
 }
 
-useGLTF.preload("/models/desk/plastic-table.glb");
-useGLTF.preload("/models/misc/retro-boombox.002.glb");
-useGLTF.preload("/models/chair/platic-chair.glb");
+useGLTF.preload("/models/furniture/table.glb");
+useGLTF.preload("/models/furniture/boombox.glb");
+useGLTF.preload("/models/furniture/chair.glb");
