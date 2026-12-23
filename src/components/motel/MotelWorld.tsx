@@ -22,6 +22,7 @@ import {
   TextureLoader,
   TubeGeometry,
   Vector3,
+  type DirectionalLight,
   type Material,
 } from "three";
 import {
@@ -41,6 +42,7 @@ import {
 import { useDisposable } from "../useDisposable";
 import DoorTrigger from "../DoorTrigger";
 import { markWorldReady } from "../worldStore";
+import { useShadowPerFrame } from "../useShadowUpdates";
 import { MODEL, useFittedModel, type FittedModel } from "../stockroom/models";
 import {
   makeBarkTexture,
@@ -99,12 +101,16 @@ export default function MotelWorld({ active }: Props) {
   useEffect(() => {
     markWorldReady("motel");
   }, []);
+  // The palms sway, so it changes, but no faster than the frames.
+  const sun = useRef<DirectionalLight>(null);
+  useShadowPerFrame(sun);
 
   return (
     <group name="motel-world">
       <ambientLight intensity={0.5} color="#ffc9d6" />
       <hemisphereLight intensity={0.75} color="#ff9ec4" groundColor="#462a50" />
       <directionalLight
+        ref={sun}
         color="#ff9a62"
         intensity={3.1}
         position={[SUN_DIR.x * 90, SUN_DIR.y * 90, SUN_DIR.z * 90]}

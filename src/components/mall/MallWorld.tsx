@@ -11,6 +11,7 @@ import {
   Object3D,
   Shape,
   Vector3,
+  type DirectionalLight,
   type Texture,
 } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
@@ -19,6 +20,7 @@ import DoorTrigger from "../DoorTrigger";
 import type { FeedTextures } from "../IslandFeed";
 import { MODEL } from "../stockroom/models";
 import { markWorldReady } from "../worldStore";
+import { useStaticShadow } from "../useShadowUpdates";
 import {
   CEILING_Y,
   DOORS,
@@ -80,12 +82,16 @@ export default function MallWorld({
   useEffect(() => {
     markWorldReady("mall");
   }, []);
+  // Nothing that casts a shadow here moves.
+  const moon = useRef<DirectionalLight>(null);
+  useStaticShadow(moon);
 
   return (
     <group name="mall-world">
       <ambientLight intensity={0.32} color="#36407a" />
       <hemisphereLight intensity={0.4} color="#5468b8" groundColor="#2a1a30" />
       <directionalLight
+        ref={moon}
         name="moonlight"
         color="#a9bcff"
         intensity={1.5}

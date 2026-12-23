@@ -18,9 +18,9 @@ import {
 } from "three/webgpu";
 import { ImprovedNoise } from "three/examples/jsm/math/ImprovedNoise.js";
 import { tsl, type N } from "../tsl";
-import { waterLayers, waterTime } from "./poolWater";
+import { depthBehind, waterLayers, waterTime } from "./poolWater";
 
-const { Fn, abs, color, float, fract, interleavedGradientNoise, length, max, screenCoordinate, smoothstep, texture3D, vec2, vec3, viewportDepthTexture } =
+const { Fn, abs, color, float, fract, interleavedGradientNoise, length, max, screenCoordinate, screenUV, smoothstep, texture3D, vec2, vec3 } =
   tsl;
 
 // One tileable 3D noise texture, shared by every steam volume: a single
@@ -77,7 +77,7 @@ export function makeSteam(o: SteamOptions) {
   // The volume is drawn without a depth test; this is what stops it at the
   // walls and floats in front of it. It reads the viewport, so the mesh goes
   // on the water layer below (see poolWater.ts), out of the mirrors.
-  material.depthNode = viewportDepthTexture().r;
+  material.depthNode = depthBehind.sample(screenUV).r;
   // A jittered start per pixel hides the steps' banding.
   material.offsetNode = fract(interleavedGradientNoise(screenCoordinate).add(waterTime.mul(0.618)));
 

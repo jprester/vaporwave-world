@@ -78,8 +78,16 @@ const {
   vec3,
   vec4,
   viewportDepthTexture,
-  viewportSharedTexture,
+  viewportTexture,
 } = tsl;
+
+// What is drawn so far, as a picture and as depth, for everything that looks
+// through water or steam. Always sample these two: each viewport*Texture()
+// call makes its own copy of the frame, and each copy makes the GPU store and
+// reload the whole multisampled target (the Lido spent 4 ms a frame on it).
+// These are copied once per view, before the first water is drawn.
+export const sceneBehind: N = viewportTexture();
+export const depthBehind: N = viewportDepthTexture();
 
 // Water surfaces live on their own layer, which the player's camera sees and
 // the mirrors' cameras do not: a surface that refracts the frame behind it
@@ -374,15 +382,15 @@ export function poolWaterMaterial(look: PoolWaterLook) {
   const toMetres = cameraFar.sub(cameraNear).mul(positionView.length().div(positionView.z.negate()));
   const bend = cameraViewMatrix.mul(vec4(ripple.x, 0, ripple.y, 0)).xy.mul(vec2(1, -1));
   const refractUV = screenUV.add(bend.mul(refraction).mul(3).div(positionView.z.negate()));
-  const refractedDepth = linearDepth(viewportDepthTexture(refractUV));
+  const refractedDepth = linearDepth(depthBehind.sample(refractUV));
   // Never refract what is in front of the water.
   const sampleUV = refractedDepth.greaterThan(surfaceDepth).select(refractUV, screenUV);
-  const path = linearDepth(viewportDepthTexture(sampleUV)).sub(surfaceDepth).mul(toMetres).max(0);
+  const path = linearDepth(depthBehind.sample(sampleUV)).sub(surfaceDepth).mul(toMetres).max(0);
   const absorb = look.absorb ?? [0.26, 0.05, 0.04];
   const transmittance = exp(vec3(...absorb).mul(clarity).mul(path).negate());
   const scatter = color(new Color(look.scatter ?? "#5cc6d2")).mul(0.45);
   const inScatter = scatter.mul(transmittance.g.oneMinus());
-  const transmitted = viewportSharedTexture(sampleUV).rgb.mul(transmittance).add(inScatter);
+  const transmitted = sceneBehind.sample(sampleUV).rgb.mul(transmittance).add(inScatter);
 
   // Fresnel split between what passes through and what is mirrored.
   const NdotV = max(dot(normalView, positionViewDirection), 0);
