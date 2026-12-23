@@ -34,6 +34,7 @@ import {
   type Acoustics,
 } from "./musicStore";
 import { WorldActiveProvider } from "./WorldActive";
+import WarmUp from "./WarmUp";
 import WorldBoundary from "./WorldBoundary";
 import { usePlayerController } from "./player/usePlayerController";
 import {
@@ -222,6 +223,8 @@ export default function Scene() {
   const spawn = (cameFrom && level.arrivals[cameFrom]) || level.spawn;
   const playerSnapshot = usePlayerController(level, spawn, phase === "out");
   const activeWorld = phase === "out" ? null : world;
+  // Arrived, but still behind the fade (see WarmUp): already moving.
+  const arriving = phase === "out" && world === destination;
 
   // One ref per world group, created once. IslandFeed needs the island's ref
   // and the list of all other worlds' refs to hide them while filming.
@@ -319,7 +322,9 @@ export default function Scene() {
           active={activeWorld === config.id}
           // On Plato TV the island is on air, so it keeps moving.
           animated={
-            activeWorld === config.id || (config.id === "island" && feedOn)
+            activeWorld === config.id ||
+            (arriving && world === config.id) ||
+            (config.id === "island" && feedOn)
           }
           wanted={
             world === config.id ||
@@ -337,6 +342,7 @@ export default function Scene() {
         onTextures={onFeedTextures}
       />
       <WaterClock />
+      <WarmUp world={world} group={groupRefs[world]} />
       <Effects world={world} />
     </>
   );

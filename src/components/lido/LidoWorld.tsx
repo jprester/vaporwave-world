@@ -871,7 +871,8 @@ function Pool({ a }: { a: Assets }) {
   // the pool seen through it (refracted, the deep end bluer), as in three.js
   // r188's webgpu_demo_hall.
   const water = useMemo(() => {
-    const reflection = tsl.reflector({ resolutionScale: 0.6 });
+    // Drawn small: the waves break it up anyway, and the hall is costly.
+    const reflection = tsl.reflector({ resolutionScale: 0.42 });
     reflection.target.rotateX(-Math.PI / 2);
     reflection.target.position.set(0, C.WATER_Y, 0);
     const { material } = poolWaterMaterial({
@@ -901,6 +902,7 @@ function Pool({ a }: { a: Assets }) {
         // Faint: a look down the pool runs through 40 m of it, and the sun's
         // reflection has to stay readable through that.
         amount: 0.16,
+        steps: 14,
       }),
     [],
   );

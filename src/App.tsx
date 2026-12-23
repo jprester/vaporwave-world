@@ -3,12 +3,14 @@ import { WebGPURenderer } from "three/webgpu";
 import { Canvas } from "@react-three/fiber";
 import { Leva } from "leva";
 
+import AdaptiveResolution from "./components/AdaptiveResolution";
 import FrameLimiter from "./components/FrameLimiter";
 import Scene from "./components/Scene";
 import UI from "./components/UI";
 import LoadingScreen from "./components/LoadingScreen";
 import CompatibilityNotice from "./components/CompatibilityNotice";
 import { detectCompatibilityIssue } from "./components/compatibility";
+import { DPR_STEPS } from "./components/resolutionGovernor";
 
 export default function App() {
   // ?qa=1 hides dev overlays (Leva panel) for clean headless screenshots.
@@ -61,11 +63,13 @@ export default function App() {
           return renderer;
         }}
         // Pixels are the main GPU cost: 1.5 on Retina is about half the work
-        // of 2, and the MSAA and SMAA keep the edges clean.
-        dpr={[1, 1.5]}
+        // of 2, and the MSAA and SMAA keep the edges clean. It goes lower
+        // while frames come late (AdaptiveResolution).
+        dpr={[1, DPR_STEPS[0]]}
         frameloop="demand"
         style={{ background: "#000", width: "100vw", height: "100vh" }}>
         <FrameLimiter />
+        <AdaptiveResolution />
         <Scene />
       </Canvas>
       <UI />

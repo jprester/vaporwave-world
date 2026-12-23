@@ -281,6 +281,15 @@ a door back to each, so it's the hub:
   the player where the Lido can be waded (the flooded wing, the footbath);
   it bends the surface, lights the floor, and stops once the water settles.
   A change to the piers or basins must stay in step with `isWadeWater`.
+- **Frame rate.** Capped at 60 (`FrameLimiter`; `?fps=120` raises it).
+  `AdaptiveResolution` drops the pixel ratio from 1.5 to 1.25 or 1 while
+  frames come late, and raises it again later; it's off under `?qa=1`
+  (`&adapt` turns it on). `WarmUp` draws everything in a world for its first
+  frames, behind the door's fade, so that no shader compiles in view. Water
+  and steam read the frame through `sceneBehind` and `depthBehind`
+  (`poolWater.ts`), never their own `viewport*Texture()`: every copy of the
+  multisampled frame is costly. A light's shadow map is redrawn for each
+  mirror unless it uses `useStaticShadow` or `useShadowPerFrame`.
 - **Reflections.** The mall's concourse has real planar reflections
   (`mall/wetFloor.ts`): a TSL `reflector()` with mipmaps, added (not
   multiplied) into the floor's emissive. The floor's

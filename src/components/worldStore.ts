@@ -18,8 +18,8 @@ export const WORLD_IDS = [
 ] as const;
 export type WorldId = (typeof WORLD_IDS)[number];
 
-// idle → out (screen fades to the destination's color) → world swaps →
-// in (fades back) → idle.
+// idle → out (screen fades to the destination's color) → world swaps, and
+// draws its first frames behind the color → in (fades back) → idle.
 export type TransitionPhase = "idle" | "out" | "in";
 
 export const FADE_OUT_MS = 900;
@@ -64,6 +64,9 @@ const notReady = new Set<WorldId>([
   "planetarium",
 ]);
 const READY_POLL_MS = 100;
+// How long the color stays up at most for the new world's first frames (a tab
+// in the background draws none).
+const FIRST_FRAMES_TIMEOUT_MS = 1500;
 // How long a fade may wait for a lazy world before the trip is abandoned. A
 // world whose chunk failed to load never reports ready.
 const LOAD_TIMEOUT_MS = 15000;
@@ -186,12 +189,22 @@ export function travel(to?: WorldId) {
       window.setTimeout(arrive, READY_POLL_MS);
       return;
     }
-    update({ world: destination, phase: "in", cameFrom: from });
+    update({ world: destination, cameFrom: from });
     window.setTimeout(() => {
-      if (token === tripId) update({ phase: "idle" });
-    }, FADE_IN_MS);
+      if (token === tripId) worldDrawn(destination);
+    }, FIRST_FRAMES_TIMEOUT_MS);
   };
   window.setTimeout(arrive, FADE_OUT_MS);
+}
+
+// The world just swapped in has drawn its first frames: fade back in.
+export function worldDrawn(world: WorldId) {
+  if (snapshot.phase !== "out" || snapshot.world !== world || snapshot.destination !== world) return;
+  const token = tripId;
+  update({ phase: "in" });
+  window.setTimeout(() => {
+    if (token === tripId) update({ phase: "idle" });
+  }, FADE_IN_MS);
 }
 
 // Each DoorTrigger reports for its own door (identified by `owner`), so doors

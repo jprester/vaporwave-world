@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useLoader } from "@react-three/fiber";
 import { useWorldFrame } from "../WorldActive";
 import {
@@ -16,6 +16,7 @@ import { useControls } from "leva";
 import { makeSkyMaterial } from "./skyMaterial";
 import { hideWaterFrom } from "../water/poolWater";
 import { useDisposable } from "../useDisposable";
+import { useStaticShadow } from "../useShadowUpdates";
 import DoorTrigger from "../DoorTrigger";
 import MallDoor from "../mall/MallDoor";
 import MusicPlayer from "../MusicPlayer";
@@ -98,16 +99,9 @@ export default function IslandWorld({ active }: { active: boolean }) {
     sky.uTime.value = state.clock.getElapsedTime();
   });
 
-  // Nothing that casts a shadow here moves, so the shadow map is drawn once
-  // and kept, not redrawn for the view and each mirror every frame. Something
-  // that moves and casts would need `needsUpdate` set as it goes.
+  // Nothing that casts a shadow here moves.
   const sun = useRef<DirectionalLight>(null);
-  useLayoutEffect(() => {
-    const shadow = sun.current?.shadow;
-    if (!shadow) return;
-    shadow.autoUpdate = false;
-    shadow.needsUpdate = true;
-  });
+  useStaticShadow(sun);
 
   return (
     <group name="island-world">
