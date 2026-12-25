@@ -309,6 +309,9 @@ a door back to each, so it's the hub:
   renders while the camera is near enough to see into it (a plain
   silvered panel stands in from the hall).
 - **Player:** radius 1.2, eye height 1.7. Keep walkways at least 2.6 wide.
+  A level with close-set furniture can set `playerRadius` (the motel: 0.45)
+  and must then fit its colliders tightly; `motel/reach.test.ts` floods the
+  level on foot and checks that the stair, the balcony and the gaps are open.
   The door model is an arched double door, 1.9 m wide and 4 m tall.
 - **Debug:** `?qa=1` hides the UI and skips the compatibility gate;
   `?world=cave|stockroom|mall|motel|powerhouse|lido|planetarium` starts there. Hooks: `window.render_game_to_text`,
@@ -644,6 +647,36 @@ does not watch Plato TV. The door test covers cave → motel → cave.
 - The plain cream "MOTEL" strip crossed room 9's door and room 10's
   window. The parapet now reads SUNSET MOTEL, and the south coping
   reads 5 FT · NO DIVING · 5 FT.
+
+**Reworked (December 2026).** The motel was one flat coral; it now carries
+the full palette, and its scenery is in `motel/Landscape.tsx`, its trimmings
+in `motel/Dressing.tsx`. The building and the gate (`Architecture.tsx`) and
+the machines and furniture (`Fixtures.tsx`) are modelled part by part and
+merged by material (`kit.tsx`), so detail there costs few draw calls.
+
+- The sun is a striped disc over a pass in three ranges of pointed hills.
+  The hills are made of whole-numbered waves, so the ring closes: before,
+  it left a cliff in the east.
+- The desert beyond the wall is a neon grid with cacti standing on it: it
+  was only ever laid out as far as the grid. Best seen from the balcony.
+- SUNSET MOTEL is in pink neon letters on the roof (no longer painted on the
+  parapet), with neon along the parapet, the balcony, the gate and the pool
+  plant, OFFICE in the office window, and festoon lights over the pool.
+- The walls have real openings: windows and doors set back in them, curtains
+  in folds, rooms behind the lit ones, a tiled dado, a cornice, balusters.
+  The gate is one wall with an arch cut in it.
+- The drinks machine holds real cans (one flavour sold out), and the ice
+  machine, payphone, maid's cart, loungers and breeze blocks are new.
+- A checkered border round the pool; planted beds of agave, cactus and
+  flowers against the west and south walls; a breeze-block screen behind the
+  machines; three plastic flamingos, one of which has seen enough sunset.
+- The deck and the unlit windows mirror the dusk with no second render:
+  `mirrored` asks `Landscape` for the sky's colour along the bounce.
+- Fixed: the stair and the table corner could hardly be walked: the player
+  was as wide as the way in. The pool plant no longer throws its shadow
+  across the gate, where it read as a broken texture.
+- Fixed: two see-through holes under the office window, and a mullion that
+  ran past its sill.
 
 **Open threads for future rounds.**
 

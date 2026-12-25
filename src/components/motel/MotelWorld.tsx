@@ -4,15 +4,14 @@ import { useGLTF } from "@react-three/drei";
 import { useWorldFrame } from "../WorldActive";
 import {
   AdditiveBlending,
-  BackSide,
   Box3,
   BufferGeometry,
   CanvasTexture,
   CatmullRomCurve3,
   Color,
   DoubleSide,
-  Float32BufferAttribute,
   Group,
+  Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
@@ -51,9 +50,21 @@ import {
   makeNeonTexture,
 } from "../mall/textures";
 import * as C from "./constants";
+import Architecture from "./Architecture";
+import Fixtures from "./Fixtures";
+import Dressing from "./Dressing";
+import { DesertCacti, Mountains, OutsideGround, SUN_DIR, Sky, dampReflection, windowReflection } from "./Landscape";
 import {
+  makeApronTexture,
   makeCopingMarkTexture,
-  makeCurtainTexture,
+  makeCanTexture,
+  makeDadoTexture,
+  makeGlowTexture,
+  makeIceTexture,
+  makeLabelTexture,
+  makeRoomTexture,
+  makeStuccoRelief,
+  makeTowelTexture,
   makeDeckTexture,
   makeDisturbTexture,
   makeGateBoardTexture,
@@ -61,13 +72,11 @@ import {
   makeMotelBoardTexture,
   makeNumberTexture,
   makeOfficeSignTexture,
-  makeParapetLetteringTexture,
   makePoolRulesTexture,
   makePoolTileTexture,
   makeSmallSignTexture,
   makeStuccoTexture,
   makeUmbrellaTexture,
-  makeVendingTexture,
 } from "./textures";
 
 // QA hook: ?freeze=1 holds water, palms, the floating ring and the neon
@@ -77,8 +86,6 @@ const FREEZE = new URLSearchParams(window.location.search).has("freeze");
 // The Sunset Motel: a courtyard motel at permanent golden hour. The door in
 // the cave's east wall comes out through the gate; the sun is going down in
 // the west and has been for some time.
-
-const SUN_DIR = new Vector3(-0.78, 0.075, 0.62).normalize();
 
 // The pool, for its water and caustics.
 const POOL: PoolBounds = {
@@ -107,12 +114,12 @@ export default function MotelWorld({ active }: Props) {
 
   return (
     <group name="motel-world">
-      <ambientLight intensity={0.5} color="#ffc9d6" />
-      <hemisphereLight intensity={0.75} color="#ff9ec4" groundColor="#462a50" />
+      <ambientLight intensity={0.5} color="#e6c4ff" />
+      <hemisphereLight intensity={0.85} color="#c79bff" groundColor="#5a2a5c" />
       <directionalLight
         ref={sun}
-        color="#ff9a62"
-        intensity={3.1}
+        color="#ff9c74"
+        intensity={2.7}
         position={[SUN_DIR.x * 90, SUN_DIR.y * 90, SUN_DIR.z * 90]}
         castShadow
         shadow-mapSize={[2048, 2048]}
@@ -128,18 +135,20 @@ export default function MotelWorld({ active }: Props) {
       <Sky />
       <Mountains />
       <OutsideGround />
+      <DesertCacti />
+      <Dressing />
       <Courtyard a={a} />
       <Building a={a} />
-      <Balcony a={a} />
-      <Stair a={a} />
+      <Architecture a={a} />
+      <Fixtures a={a} />
       <Pool a={a} />
       <NeonSign a={a} />
       <Gate a={a} />
       <Palms a={a} />
-      <Loungers a={a} />
+      <Parasols a={a} />
       <PoolsideTable a={a} />
       <Fittings a={a} />
-      <Venus />
+      <Venus a={a} />
       <PoolPlant a={a} />
       <DoorTrigger
         to="lido"
@@ -189,6 +198,34 @@ function makePaintedSunTexture() {
   return t;
 }
 
+// Mirrors the sunset in the damp deck, in patches, by Fresnel. It costs one
+// look-up of the sky's own colour, not a second render of the scene.
+function mirrored(m: MeshStandardNodeMaterial) {
+  const { Fn, cameraPosition, dot, max, normalize, normalWorld, positionWorld, pow, reflect, sin, smoothstep, vec3 } = tsl;
+  m.emissiveNode = Fn(() => {
+    const view = normalize(positionWorld.sub(cameraPosition));
+    const bounce = reflect(view, normalWorld);
+    const fresnel = pow(max(dot(view.negate(), normalWorld), 0).oneMinus(), 4);
+    const sky = dampReflection(normalize(vec3(bounce.x, max(bounce.y, 0.01), bounce.z)));
+    const p = positionWorld.xz;
+    const damp = sin(p.x.mul(0.9).add(sin(p.y.mul(0.7)).mul(1.6)))
+      .mul(sin(p.y.mul(1.1).add(sin(p.x.mul(0.5)).mul(1.9))));
+    return sky.mul(fresnel).mul(smoothstep(-0.5, 0.7, damp).mul(0.4).add(0.12));
+  })();
+  return m;
+}
+
+// Window glass: the dusk over the hills opposite, thin seen straight on and
+// thicker at a slant.
+function makeMirrorGlass() {
+  const { Fn, cameraPosition, dot, max, normalize, normalWorld, positionWorld, pow, reflect } = tsl;
+  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
+  const view = normalize(positionWorld.sub(cameraPosition));
+  m.colorNode = Fn(() => windowReflection(reflect(view, normalWorld)))();
+  m.opacityNode = pow(max(dot(view.negate(), normalWorld), 0).oneMinus(), 3).mul(0.6).add(0.2);
+  return m;
+}
+
 function useAssets() {
   const assets = useMemo(() => {
     // The pool's light: the low sun, let in steeper than it is, or the whole
@@ -200,13 +237,31 @@ function useAssets() {
       intensity: 1.6,
     });
     const paintedSunMap = makePaintedSunTexture();
+    const apron = makeApronTexture();
     const deck = makeDeckTexture([1, 1]);
     deck.wrapS = deck.wrapT = RepeatWrapping;
     const stucco = makeStuccoTexture([5, 2.5]);
     const poolTile = makePoolTileTexture([8, 4]);
-    const curtainWarm = makeCurtainTexture("warm");
-    const curtainTv = makeCurtainTexture("tv");
-    const curtainDark = makeCurtainTexture("dark");
+    const roomWarm = makeRoomTexture("warm");
+    const roomTv = makeRoomTexture("tv");
+    const relief = makeStuccoRelief();
+    const dado = makeDadoTexture();
+    const canLabel = makeCanTexture();
+    const stripeA = makeTowelTexture("#ff6fa0", "#ffeadf");
+    const stripeB = makeTowelTexture("#3fb3ac", "#fdeef0");
+    const drinksSign = makeLabelTexture("COLD DRINKS", 1024, 176, "#ff3f97", "#7a35c9", "#fff6ea");
+    const soldOut = makeLabelTexture("SOLD OUT", 256, 102, "#fff1e2", "#ffe1d8", "#a5224f");
+    const push = makeLabelTexture("PUSH", 256, 64, "#2b2436", "#2b2436", "#e8dff0");
+    const display = makeLabelTexture("HAVE A NICE DAY", 512, 180, "#06231f", "#06231f", "#5dffd0");
+    const iceSign = makeIceTexture();
+    const glowSpot = makeGlowTexture();
+    // Its relief fades out with distance, where it would only shimmer.
+    const stucco3 = (color: string) => {
+      const m = new MeshStandardNodeMaterial({ color, map: relief.map, roughness: 0.92, userData: { worldUv: true } });
+      const near = tsl.smoothstep(16, 3, tsl.positionView.length());
+      m.normalNode = tsl.bumpMap(tsl.texture(relief.bump), near.mul(2));
+      return m;
+    };
     const numbers = Array.from({ length: 11 }, (_, i) => makeNumberTexture(i + 1));
     const board = makeMotelBoardTexture();
     const gateBoard = makeGateBoardTexture();
@@ -216,19 +271,16 @@ function useAssets() {
       size: 170,
       spacing: 0.14,
     });
-    const vending = makeVendingTexture();
     const umbrella = makeUmbrellaTexture();
     const poolRules = makePoolRulesTexture();
     const golden = makeGoldenHourPlaque();
     const officeSign = makeOfficeSignTexture();
     const disturb = makeDisturbTexture();
-    const ice = makeSmallSignTexture("ICE", "24 HOURS");
     const phone = makeSmallSignTexture("PHONE", "DIAL 0 FOR OFFICE");
     const plant = makeSmallSignTexture("POOL PLANT", "STAFF ONLY · TO THE LIDO");
     const clock = makeClockTexture();
     const frond = makeFrondTexture();
     const bark = makeBarkTexture();
-    const lettering = makeParapetLetteringTexture();
     const noDiving = makeCopingMarkTexture("NO DIVING");
     const depth = makeCopingMarkTexture("5 FT");
 
@@ -241,9 +293,43 @@ function useAssets() {
       depthWrite: false,
     });
     const mats = {
-      deck: new MeshStandardMaterial({ map: deck, roughness: 0.94 }),
+      deck: mirrored(new MeshStandardNodeMaterial({ map: deck, roughness: 0.8 })),
+      apron: mirrored(new MeshStandardNodeMaterial({ map: apron, roughness: 0.6 })),
       stucco: new MeshStandardMaterial({ map: stucco, roughness: 0.9 }),
-      stuccoFlat: new MeshStandardMaterial({ color: "#dfa6ab", roughness: 0.9 }),
+      stuccoFlat: new MeshStandardMaterial({ color: "#e3a3bd", roughness: 0.9 }),
+      stuccoPale: new MeshStandardMaterial({ color: "#f3cdd6", roughness: 0.9 }),
+      wallLow: stucco3("#e59bbb"),
+      wallUp: stucco3("#f4cbd6"),
+      dado: new MeshStandardMaterial({ map: dado, roughness: 0.28 }),
+      mirrorGlass: makeMirrorGlass(),
+      drape: new MeshStandardMaterial({ color: "#c9a3d6", roughness: 0.95, side: DoubleSide }),
+      brass: new MeshStandardMaterial({ color: "#e0aa62", roughness: 0.35, metalness: 0.55 }),
+      steel: new MeshStandardMaterial({ color: "#cfd3e2", roughness: 0.34, metalness: 0.55 }),
+      block: new MeshStandardMaterial({ color: "#f6e0e6", roughness: 0.85 }),
+      enamelPink: new MeshStandardMaterial({ color: "#e2407f", roughness: 0.3 }),
+      enamelCream: new MeshStandardMaterial({ color: "#f8e9e4", roughness: 0.38 }),
+      vinylPink: new MeshStandardMaterial({ color: "#ff7aa8", roughness: 0.5 }),
+      vinylTeal: new MeshStandardMaterial({ color: "#4fb9b4", roughness: 0.5 }),
+      vinylCream: new MeshStandardMaterial({ color: "#fdeee6", roughness: 0.5 }),
+      cans: ["#ff4f7e", "#3cc9c4", "#ffc14d", "#a77bff", "#ff8a4c"].map(
+        (color) => new MeshStandardMaterial({ color, map: canLabel, roughness: 0.3, metalness: 0.2, emissive: color, emissiveIntensity: 0.12 }),
+      ),
+      towelStripeA: new MeshStandardMaterial({ map: stripeA, roughness: 0.95, side: DoubleSide }),
+      towelStripeB: new MeshStandardMaterial({ map: stripeB, roughness: 0.95, side: DoubleSide }),
+      shelfGlow: new MeshBasicMaterial({ color: new Color(0.95, 0.72, 0.98), toneMapped: false }),
+      drinksSign: new MeshBasicMaterial({ map: drinksSign, toneMapped: false, color: new Color(1.3, 1.3, 1.3) }),
+      soldOut: new MeshStandardMaterial({ map: soldOut, roughness: 0.8 }),
+      push: new MeshStandardMaterial({ map: push, roughness: 0.6 }),
+      display: new MeshBasicMaterial({ map: display, toneMapped: false, color: new Color(1.4, 1.4, 1.4) }),
+      iceSign: new MeshBasicMaterial({ map: iceSign, toneMapped: false, color: new Color(1.15, 1.15, 1.15) }),
+      wallGlow: new MeshBasicMaterial({
+        map: glowSpot,
+        transparent: true,
+        depthWrite: false,
+        blending: AdditiveBlending,
+        color: new Color(0.62, 0.3, 0.13),
+      }),
+      marble: new MeshStandardMaterial({ color: "#f6ecf4", roughness: 0.45 }),
       stuccoDark: new MeshStandardMaterial({ color: "#c07f8d", roughness: 0.9 }),
       cream: new MeshStandardMaterial({ color: "#f2ddc6", roughness: 0.75 }),
       teal: new MeshStandardMaterial({ color: "#1f7f7d", roughness: 0.5 }),
@@ -258,17 +344,8 @@ function useAssets() {
         return m;
       })(),
       glass,
-      curtainWarm: new MeshBasicMaterial({
-        map: curtainWarm,
-        toneMapped: false,
-        color: new Color(1.45, 1.35, 1.25),
-      }),
-      curtainTv: new MeshBasicMaterial({
-        map: curtainTv,
-        toneMapped: false,
-        color: new Color(0.9, 1.2, 1.5),
-      }),
-      curtainDark: new MeshBasicMaterial({ map: curtainDark, color: "#5c5470" }),
+      roomWarm: new MeshBasicMaterial({ map: roomWarm, toneMapped: false, color: new Color(1.3, 1.2, 1.1) }),
+      roomTv: new MeshBasicMaterial({ map: roomTv, toneMapped: false, color: new Color(1.1, 1.3, 1.6) }),
       numbers: numbers.map(
         (map) =>
           new MeshStandardMaterial({ map, roughness: 0.45, metalness: 0.45 }),
@@ -296,13 +373,6 @@ function useAssets() {
         color: new Color(2.2, 2.2, 2.2),
       }),
       neonFlat: new MeshBasicMaterial({ color: new Color(2.2, 0.42, 1.15), toneMapped: false }),
-      vending: new MeshStandardMaterial({
-        map: vending,
-        roughness: 0.35,
-        emissive: "#a8eaff",
-        emissiveMap: vending,
-        emissiveIntensity: 0.55,
-      }),
       umbrella: new MeshStandardMaterial({
         map: umbrella,
         roughness: 0.7,
@@ -312,13 +382,6 @@ function useAssets() {
       golden: new MeshStandardMaterial({ map: golden, roughness: 0.35, metalness: 0.4 }),
       officeSign: new MeshStandardMaterial({ map: officeSign, roughness: 0.7 }),
       disturb: new MeshStandardMaterial({ map: disturb, roughness: 0.8, side: DoubleSide }),
-      ice: new MeshStandardMaterial({
-        map: ice,
-        roughness: 0.5,
-        emissive: "#ffffff",
-        emissiveMap: ice,
-        emissiveIntensity: 0.3,
-      }),
       phone: new MeshStandardMaterial({ map: phone, roughness: 0.5 }),
       plant: new MeshStandardMaterial({ map: plant, roughness: 0.5 }),
       // The Lido's light, through a porthole and under the door.
@@ -332,17 +395,8 @@ function useAssets() {
         color: "#cfe0b8",
       }),
       bark: new MeshStandardMaterial({ map: bark, roughness: 0.75 }),
-      // Painted straight onto the stucco and the coping: alpha-tested so
-      // they sort like the surface under them, and pulled forward in depth
-      // so they never fight it.
-      lettering: new MeshStandardMaterial({
-        map: lettering,
-        alphaTest: 0.35,
-        roughness: 0.85,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2,
-      }),
+      // Painted straight onto the coping: alpha-tested so they sort like the
+      // surface under them, and pulled forward in depth so they never fight it.
       noDiving: new MeshStandardMaterial({
         map: noDiving,
         alphaTest: 0.35,
@@ -386,10 +440,11 @@ function useAssets() {
     };
 
     const all: { dispose: () => void }[] = [
-      deck, stucco, poolTile, curtainWarm, curtainTv, curtainDark,
-      ...numbers, board, gateBoard, neon, vending, umbrella, poolRules,
-      golden, officeSign, disturb, ice, phone, plant, clock, frond, bark,
-      lettering, noDiving, depth, paintedSunMap, caustics,
+      deck, stucco, poolTile, roomWarm, roomTv, relief.map, relief.bump, dado, canLabel,
+      stripeA, stripeB, drinksSign, soldOut, push, display, iceSign, glowSpot,
+      ...numbers, board, gateBoard, neon, umbrella, poolRules,
+      golden, officeSign, disturb, phone, plant, clock, frond, bark,
+      apron, noDiving, depth, paintedSunMap, caustics,
       ...Object.values(mats).flatMap((m) => (Array.isArray(m) ? m : [m])),
     ];
     return { mats, caustics, all };
@@ -405,115 +460,7 @@ function useAssets() {
   return assets;
 }
 
-type Assets = ReturnType<typeof useAssets>;
-
-// ── Sky, horizon and the world outside the walls ────────────────────────────
-
-function Sky() {
-  const material = useMemo(() => {
-    const { Fn, clamp, dot, floor, fract, max, mix, normalize, positionLocal, pow, sin, smoothstep, step, vec3 } = tsl;
-    const sun = vec3(SUN_DIR.x, SUN_DIR.y, SUN_DIR.z);
-    const m = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false });
-    m.colorNode = Fn(() => {
-      const d = normalize(positionLocal);
-      const h = clamp(d.y, 0, 1);
-      let col = mix(vec3(1.2, 0.5, 0.28), vec3(0.86, 0.24, 0.4), smoothstep(0, 0.1, h));
-      col = mix(col, vec3(0.44, 0.12, 0.34), smoothstep(0.08, 0.28, h));
-      col = mix(col, vec3(0.1, 0.045, 0.19), smoothstep(0.24, 0.75, h));
-      // A few soft horizontal cloud bands near the horizon.
-      const band = sin(d.y.mul(95).add(d.x.mul(4))).mul(sin(d.y.mul(31).sub(d.z.mul(3))));
-      col = col.add(vec3(0.35, 0.1, 0.08).mul(smoothstep(0.55, 0.95, band)).mul(smoothstep(0.35, 0.03, h)));
-      // The sun, half-set and slow.
-      const sd = max(dot(d, sun), 0);
-      col = col.add(vec3(2.6, 1.45, 0.62).mul(pow(sd, 420)));
-      col = col.add(vec3(0.55, 0.18, 0.1).mul(pow(sd, 12)));
-      // Stars, only well above the afterglow.
-      const star = step(0.9975, fract(sin(dot(floor(d.mul(480)), vec3(12.9898, 78.233, 37.719))).mul(43758.5453)));
-      return col.add(vec3(0.55, 0.45, 0.6).mul(star).mul(smoothstep(0.35, 0.7, h)));
-    })();
-    return m;
-  }, []);
-  useEffect(() => () => material.dispose(), [material]);
-
-  return (
-    <mesh material={material} scale={[300, 300, 300]} renderOrder={-10}>
-      <sphereGeometry args={[1, 48, 32]} />
-    </mesh>
-  );
-}
-
-function Mountains() {
-  const geos = useMemo(() => {
-    const ridge = (radius: number, base: number, seed: number, high: number) => {
-      const N = 160;
-      const positions: number[] = [];
-      const indices: number[] = [];
-      for (let i = 0; i <= N; i++) {
-        const ang = (i / N) * Math.PI * 2;
-        const r = radius + Math.sin(ang * 5 + seed) * 7;
-        const h =
-          2 +
-          high *
-            (0.35 +
-              0.3 * Math.sin(ang * 3.1 + seed) +
-              0.2 * Math.sin(ang * 7.7 + seed * 2) +
-              0.15 * Math.sin(ang * 17.3 + seed * 3));
-        positions.push(Math.cos(ang) * r, base, Math.sin(ang) * r);
-        positions.push(Math.cos(ang) * r, base + Math.max(1.5, h), Math.sin(ang) * r);
-      }
-      for (let i = 0; i < N; i++) {
-        const k = i * 2;
-        indices.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
-      }
-      const g = new BufferGeometry();
-      g.setAttribute("position", new Float32BufferAttribute(positions, 3));
-      g.setIndex(indices);
-      return g;
-    };
-    return [
-      { geo: ridge(210, -4, 1.7, 40), color: "#73395a" },
-      { geo: ridge(150, -2, 4.2, 24), color: "#3c1d3f" },
-    ];
-  }, []);
-  useEffect(() => () => geos.forEach((g) => g.geo.dispose()), [geos]);
-
-  return (
-    <group>
-      {geos.map((g, i) => (
-        <mesh key={i} geometry={g.geo} renderOrder={-5}>
-          <meshBasicMaterial color={g.color} side={DoubleSide} fog={false} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-function OutsideGround() {
-  // Four pieces round the courtyard, not one plane under it: the pool is a
-  // hole in the deck, and a lid under it would hide the water.
-  const material = useMemo(
-    () => new MeshStandardMaterial({ color: "#35202c", roughness: 1 }),
-    [],
-  );
-  useEffect(() => () => material.dispose(), [material]);
-  const FAR = 350;
-  return (
-    <group name="outside-ground">
-      <mesh position={[0, -0.08, -(C.HALF_L + FAR / 2)]} rotation={[-Math.PI / 2, 0, 0]} material={material} receiveShadow>
-        <planeGeometry args={[FAR * 2, FAR]} />
-      </mesh>
-      <mesh position={[0, -0.08, C.HALF_L + FAR / 2]} rotation={[-Math.PI / 2, 0, 0]} material={material} receiveShadow>
-        <planeGeometry args={[FAR * 2, FAR]} />
-      </mesh>
-      <mesh position={[-(C.HALF_W + FAR / 2), -0.08, 0]} rotation={[-Math.PI / 2, 0, 0]} material={material} receiveShadow>
-        <planeGeometry args={[FAR, C.HALF_L * 2]} />
-      </mesh>
-      <mesh position={[C.HALF_W + FAR / 2, -0.08, 0]} rotation={[-Math.PI / 2, 0, 0]} material={material} receiveShadow>
-        <planeGeometry args={[FAR, C.HALF_L * 2]} />
-      </mesh>
-    </group>
-  );
-}
+export type Assets = ReturnType<typeof useAssets>;
 
 // ── The courtyard floor and its walls ──────────────────────────────────────
 
@@ -579,6 +526,16 @@ function Courtyard({ a }: { a: Assets }) {
       />
       <Fence a={a} />
 
+      {/* A border of checkered tile round the pool, a centimetre proud. */}
+      {[
+        { x: C.POOL_X, z: poolNorth - 0.95, w: C.POOL_W + 3.2, d: 1.2 },
+        { x: C.POOL_X, z: poolSouth + 0.95, w: C.POOL_W + 3.2, d: 1.2 },
+        { x: poolWest - 0.95, z: C.POOL_Z, w: 1.3, d: C.POOL_D + 0.7 },
+        { x: poolEast + 0.95, z: C.POOL_Z, w: 1.3, d: C.POOL_D + 0.7 },
+      ].map((p, i) => (
+        <Apron key={i} {...p} material={a.mats.apron} />
+      ))}
+
       {/* The pool's edge: a low coping all round. */}
       {[
         { w: C.POOL_W + 0.7, d: 0.35, x: C.POOL_X, z: poolNorth - 0.18 },
@@ -592,6 +549,18 @@ function Courtyard({ a }: { a: Assets }) {
       ))}
     </group>
   );
+}
+
+// Tiles line up across the border's four pieces: UVs come from the world.
+function Apron({ x, z, w, d, material }: { x: number; z: number; w: number; d: number; material: Material }) {
+  const geo = useMemo(() => {
+    const g = new PlaneGeometry(w, d).rotateX(-Math.PI / 2);
+    const { position: p, uv } = g.attributes;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) + x) / 0.8, (p.getZ(i) + z) / 0.8);
+    return g;
+  }, [x, z, w, d]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  return <mesh geometry={geo} position={[x, 0.012, z]} material={material} receiveShadow />;
 }
 
 function Fence({ a }: { a: Assets }) {
@@ -624,76 +593,13 @@ function Fence({ a }: { a: Assets }) {
 
 // ── The motel building, rooms and office ────────────────────────────────────
 
-// The facade is a 0.2 m slab whose front face is MOTEL_FRONT_Z; anything
-// built behind it ends at its back face.
+// Architecture.tsx builds the facade, 0.2 m thick, with its front face at
+// MOTEL_FRONT_Z; anything behind it ends at its back face.
 const BEHIND_FACADE_Z = C.MOTEL_FRONT_Z - 0.2;
 
 function Building({ a }: { a: Assets }) {
-  const wallZ = C.MOTEL_FRONT_Z - 0.1;
   return (
     <group name="motel-building">
-      {/* Ground floor wall, east of the office. */}
-      <mesh position={[4, 1.75, wallZ]} material={a.mats.stuccoFlat} castShadow>
-        <boxGeometry args={[36, 3.5, 0.2]} />
-      </mesh>
-      {/* Office bay: a sill, a header and three piers around glass. The
-          pieces overlap by a few centimetres rather than meeting edge to edge:
-          butted boxes leave a hairline crack that sparkles as you move. Being
-          the same material, the overlaps are invisible. */}
-      <mesh position={[-21.48, 1.75, wallZ]} material={a.mats.stuccoFlat} castShadow>
-        <boxGeometry args={[1.04, 3.5, 0.2]} />
-      </mesh>
-      <mesh position={[-18.2, 0.45, wallZ]} material={a.mats.stuccoFlat}>
-        <boxGeometry args={[4.68, 0.9, 0.2]} />
-      </mesh>
-      <mesh position={[-17.5, 3.1, wallZ]} material={a.mats.stuccoFlat} castShadow>
-        <boxGeometry args={[7, 0.8, 0.2]} />
-      </mesh>
-      {[
-        { x: -20.75, w: 0.5 },
-        { x: -15.65, w: 0.5 },
-        { x: -14.2, w: 0.4 },
-      ].map((p, i) => (
-        <mesh key={i} position={[p.x, 1.8, wallZ]} material={a.mats.stuccoFlat} castShadow>
-          <boxGeometry args={[p.w, 1.84, 0.2]} />
-        </mesh>
-      ))}
-
-      {/* A shallow pilaster covers the joint where the office bay meets the
-          room wall; without it, a 4 cm gap between the two boxes lets the lit
-          office interior show through as a bright vertical sliver. */}
-      <mesh position={[-14.02, 1.75, C.MOTEL_FRONT_Z + 0.02]} material={a.mats.stuccoFlat} castShadow>
-        <boxGeometry args={[0.16, 3.5, 0.06]} />
-      </mesh>
-
-      {/* A downpipe at the office corner hides the joint between the bay
-          and the room wall, and gives the long facade a vertical break. */}
-      <group position={[-14.02, 0, C.MOTEL_FRONT_Z + 0.1]}>
-        <mesh position={[0, 3.55, 0]} material={a.mats.teal}>
-          <cylinderGeometry args={[0.07, 0.07, 7.0, 10]} />
-        </mesh>
-        {[1.0, 3.0, 5.0, 6.8].map((y) => (
-          <mesh key={y} position={[0, y, -0.01]} material={a.mats.teal}>
-            <boxGeometry args={[0.18, 0.04, 0.1]} />
-          </mesh>
-        ))}
-      </group>
-
-      {/* Upper storey and the band between the floors. */}
-      <mesh position={[0, 5.25, wallZ]} material={a.mats.stuccoFlat} castShadow>
-        <boxGeometry args={[C.HALF_W * 2, 3.5, 0.2]} />
-      </mesh>
-      <mesh position={[0, 3.41, wallZ - 0.02]} material={a.mats.teal}>
-        <boxGeometry args={[C.HALF_W * 2, 0.16, 0.26]} />
-      </mesh>
-
-      {/* Parapet, roof and side walls. */}
-      <mesh position={[0, 7.45, wallZ]} material={a.mats.stuccoFlat} castShadow>
-        <boxGeometry args={[C.HALF_W * 2, 0.9, 0.32]} />
-      </mesh>
-      <mesh position={[0, 7.94, wallZ]} material={a.mats.cream}>
-        <boxGeometry args={[C.HALF_W * 2 + 0.2, 0.08, 0.42]} />
-      </mesh>
       {/* The roof, the end walls and the office's side walls all stop at the
           back of the facade (BEHIND_FACADE_Z), not its front: a box reaching
           the front face puts its own face in the same plane as the facade's,
@@ -716,158 +622,7 @@ function Building({ a }: { a: Assets }) {
         <boxGeometry args={[C.HALF_W * 2, 7.9, 0.2]} />
       </mesh>
 
-      {/* The name, painted along the parapet where the whole courtyard can
-          read it (and clear of every door and window below). */}
-      <mesh position={[3.5, 7.43, C.MOTEL_FRONT_Z + 0.075]} material={a.mats.lettering}>
-        <planeGeometry args={[13, 0.8]} />
-      </mesh>
-
-      {/* Ground rooms 1–5. */}
-      {C.GROUND_ROOM_NUMBERS.map((n, i) => (
-        <RoomFront
-          key={n}
-          bayX={C.BAY_XS[i + 1]}
-          y={0}
-          number={n}
-          lit={n === C.LIT_ROOM ? "warm" : "dark"}
-          a={a}
-          ac={n === 1 || n === 4}
-        />
-      ))}
-      {/* Upper rooms 6–11. */}
-      {C.UPPER_ROOM_NUMBERS.map((n, i) => (
-        <RoomFront
-          key={n}
-          bayX={C.BAY_XS[i]}
-          y={C.STOREY_Y}
-          number={n}
-          lit={n === C.TV_ROOM ? "tv" : "dark"}
-          a={a}
-          disturb={n === 8}
-          ac={n === 6 || n === 10}
-        />
-      ))}
-
       <Office a={a} />
-    </group>
-  );
-}
-
-function RoomFront({
-  bayX,
-  y,
-  number,
-  lit,
-  a,
-  disturb = false,
-  ac = false,
-}: {
-  bayX: number;
-  y: number;
-  number: number;
-  lit: "warm" | "tv" | "dark";
-  a: Assets;
-  disturb?: boolean;
-  ac?: boolean;
-}) {
-  const z = C.MOTEL_FRONT_Z + 0.03;
-  const winX = bayX + C.WINDOW_DX;
-  const doorX = bayX + C.DOOR_DX;
-  const curtain =
-    lit === "warm" ? a.mats.curtainWarm : lit === "dark" ? a.mats.curtainDark : a.mats.curtainTv;
-
-  return (
-    <group>
-      <group position={[winX, y + C.WINDOW_SILL + C.WINDOW_H / 2, z]}>
-        <mesh position={[0, 0, 0]} material={curtain}>
-          <planeGeometry args={[C.WINDOW_W - 0.06, C.WINDOW_H - 0.06]} />
-        </mesh>
-        <mesh position={[0, 0, 0.014]} material={a.mats.glass}>
-          <planeGeometry args={[C.WINDOW_W, C.WINDOW_H]} />
-        </mesh>
-        {/* Frame. */}
-        <mesh position={[0, C.WINDOW_H / 2 + 0.04, 0.03]} material={a.mats.frame}>
-          <boxGeometry args={[C.WINDOW_W + 0.14, 0.08, 0.05]} />
-        </mesh>
-        <mesh position={[0, -C.WINDOW_H / 2 - 0.04, 0.03]} material={a.mats.frame}>
-          <boxGeometry args={[C.WINDOW_W + 0.14, 0.08, 0.05]} />
-        </mesh>
-        {[-1, 1].map((s) => (
-          <mesh
-            key={s}
-            position={[(s * (C.WINDOW_W + 0.04)) / 2, 0, 0.03]}
-            material={a.mats.frame}>
-            <boxGeometry args={[0.08, C.WINDOW_H + 0.16, 0.05]} />
-          </mesh>
-        ))}
-        <mesh position={[0, 0, 0.032]} material={a.mats.frame}>
-          <boxGeometry args={[0.035, C.WINDOW_H, 0.04]} />
-        </mesh>
-      </group>
-
-      <group position={[doorX, y, z]}>
-        {/* Door leaf, frame, number and knob. */}
-        <mesh position={[0, C.DOOR_H / 2, 0.0]} material={a.mats.doorTeal}>
-          <boxGeometry args={[C.DOOR_W, C.DOOR_H, 0.07]} />
-        </mesh>
-        <mesh position={[0, C.DOOR_H / 2, 0.04]} material={a.mats.dark}>
-          <boxGeometry args={[C.DOOR_W - 0.2, 0.5, 0.02]} />
-        </mesh>
-        <mesh position={[-C.DOOR_W / 2 - 0.045, C.DOOR_H / 2, 0.015]} material={a.mats.frame}>
-          <boxGeometry args={[0.09, C.DOOR_H + 0.14, 0.07]} />
-        </mesh>
-        <mesh position={[C.DOOR_W / 2 + 0.045, C.DOOR_H / 2, 0.015]} material={a.mats.frame}>
-          <boxGeometry args={[0.09, C.DOOR_H + 0.14, 0.07]} />
-        </mesh>
-        <mesh position={[0, C.DOOR_H + 0.07, 0.015]} material={a.mats.frame}>
-          <boxGeometry args={[C.DOOR_W + 0.2, 0.1, 0.07]} />
-        </mesh>
-        <mesh position={[0, C.NUMBER_Y, 0.06]} material={a.mats.numbers[number - 1]}>
-          <planeGeometry args={[0.28, 0.28]} />
-        </mesh>
-        <mesh position={[C.DOOR_W / 2 - 0.17, 1.02, 0.075]} material={a.mats.chrome}>
-          <sphereGeometry args={[0.045, 10, 8]} />
-        </mesh>
-        {disturb && (
-          <mesh
-            position={[C.DOOR_W / 2 - 0.17, 0.9, 0.1]}
-            material={a.mats.disturb}>
-            <planeGeometry args={[0.24, 0.12]} />
-          </mesh>
-        )}
-        {/* A step worn pale at the threshold. */}
-        <mesh position={[0, 0.03, 0.16]} material={a.mats.cream} receiveShadow>
-          <boxGeometry args={[C.DOOR_W + 0.2, 0.06, 0.32]} />
-        </mesh>
-      </group>
-
-      {/* A tired air conditioner under some windows. */}
-      {ac && (
-        <group position={[winX, y + C.WINDOW_SILL - 0.26, z + 0.19]}>
-          <mesh material={a.mats.cream} castShadow>
-            <boxGeometry args={[0.92, 0.42, 0.36]} />
-          </mesh>
-          <mesh position={[0, 0, 0.19]} material={a.mats.dark}>
-            <planeGeometry args={[0.8, 0.3]} />
-          </mesh>
-          <mesh position={[0, -0.24, 0]} material={a.mats.frame}>
-            <boxGeometry args={[0.98, 0.04, 0.4]} />
-          </mesh>
-        </group>
-      )}
-
-      {/* Porch light beside every door: the only thing on. */}
-      <group position={[doorX - C.DOOR_W / 2 - 0.3, y + 2.32, z + 0.09]}>
-        <mesh position={[0, 0.11, 0]} material={a.mats.frame}>
-          <boxGeometry args={[0.1, 0.22, 0.1]} />
-        </mesh>
-        <mesh position={[0, 0.04, 0.06]} material={a.mats.dark}>
-          <boxGeometry args={[0.18, 0.07, 0.24]} />
-        </mesh>
-        <mesh position={[0, -0.03, 0.12]} material={a.mats.porch}>
-          <sphereGeometry args={[0.055, 10, 8]} />
-        </mesh>
-      </group>
     </group>
   );
 }
@@ -876,12 +631,23 @@ function Fitted({
   model,
   position,
   rotation = [0, 0, 0],
+  material,
 }: {
   model: FittedModel;
+  // Replaces the model's own.
+  material?: Material;
   position: [number, number, number];
   rotation?: [number, number, number];
 }) {
-  const object = useMemo(() => model.clone(), [model]);
+  const object = useMemo(() => {
+    const o = model.clone();
+    o.traverse((m) => {
+      if (!(m instanceof Mesh)) return;
+      if (material) m.material = material;
+      m.castShadow = true;
+    });
+    return o;
+  }, [model, material]);
   return (
     <group position={position} rotation={rotation}>
       <primitive object={object} position={model.offset} scale={model.scale} />
@@ -893,35 +659,7 @@ function Office({ a }: { a: Assets }) {
   const helios = useFittedModel(MODEL.helios, 0.8);
   return (
     <group name="office">
-      {/* The glass front, its piers and the sign. */}
-      <mesh position={[C.OFFICE_WINDOW_X, 1.8, C.MOTEL_FRONT_Z + 0.03]} material={a.mats.glass}>
-        <planeGeometry args={[C.OFFICE_WINDOW_W, 1.8]} />
-      </mesh>
-      <mesh position={[C.OFFICE_DOOR_X, 1.1, C.MOTEL_FRONT_Z + 0.03]} material={a.mats.glass}>
-        <planeGeometry args={[1, 2.2]} />
-      </mesh>
-      <mesh position={[C.OFFICE_DOOR_X - 0.53, 1.1, C.MOTEL_FRONT_Z + 0.045]} material={a.mats.frame}>
-        <boxGeometry args={[0.08, 2.3, 0.06]} />
-      </mesh>
-      <mesh position={[C.OFFICE_DOOR_X + 0.53, 1.1, C.MOTEL_FRONT_Z + 0.045]} material={a.mats.frame}>
-        <boxGeometry args={[0.08, 2.3, 0.06]} />
-      </mesh>
-      <mesh position={[C.OFFICE_DOOR_X, 2.24, C.MOTEL_FRONT_Z + 0.045]} material={a.mats.frame}>
-        <boxGeometry args={[1.14, 0.08, 0.06]} />
-      </mesh>
-      <mesh position={[C.OFFICE_DOOR_X, 2.46, C.MOTEL_FRONT_Z - 0.05]} material={a.mats.stuccoFlat}>
-        <boxGeometry args={[1.02, 0.48, 0.12]} />
-      </mesh>
-      <mesh position={[C.OFFICE_DOOR_X, 1.02, C.MOTEL_FRONT_Z + 0.06]} material={a.mats.chrome}>
-        <sphereGeometry args={[0.04, 10, 8]} />
-      </mesh>
-      <mesh position={[C.OFFICE_WINDOW_X + 1.5, 1.05, C.MOTEL_FRONT_Z + 0.02]} material={a.mats.frame}>
-        <boxGeometry args={[0.07, 2.1, 0.06]} />
-      </mesh>
-      <mesh position={[C.OFFICE_WINDOW_X, 1.8, C.MOTEL_FRONT_Z + 0.03]} material={a.mats.frame}>
-        <boxGeometry args={[0.04, 1.8, 0.04]} />
-      </mesh>
-      <mesh position={[-16.9, 2.88, C.MOTEL_FRONT_Z + 0.04]} material={a.mats.officeSign}>
+      <mesh position={[-16.9, 2.97, C.MOTEL_FRONT_Z + 0.04]} material={a.mats.officeSign}>
         <planeGeometry args={[1.7, 0.44]} />
       </mesh>
       {/* Beside the office door, clear of the downpipe and the pilaster. */}
@@ -968,7 +706,7 @@ function Office({ a }: { a: Assets }) {
           </mesh>
         </group>
       ))}
-      <mesh position={[-17.0, 2.35, -16.7]} material={a.mats.clock}>
+      <mesh position={[-16.2, 2.1, -16.7]} material={a.mats.clock}>
         <circleGeometry args={[0.32, 32]} />
       </mesh>
       <mesh position={[-16.6, 1.14, -15.5]} rotation={[0, 0.2, 0]} material={a.mats.cream}>
@@ -1003,114 +741,6 @@ function Office({ a }: { a: Assets }) {
         <cylinderGeometry args={[0.035, 0.035, 0.26, 10]} />
       </mesh>
       <Fitted model={helios} position={[-17.75, 1.12, -15.6]} rotation={[0, 0.35, 0]} />
-    </group>
-  );
-}
-
-// ── The balcony and the outside stair ──────────────────────────────────────
-
-function Balcony({ a }: { a: Assets }) {
-  const railEnd = C.STAIR_X0;
-  const railSpan = railEnd + C.HALF_W;
-  const railCenter = (-C.HALF_W + railEnd) / 2;
-  const postCount = 14;
-  return (
-    <group name="balcony">
-      <mesh position={[0, C.STOREY_Y - 0.15, -12.8]} material={a.mats.cream} castShadow receiveShadow>
-        <boxGeometry args={[C.HALF_W * 2, 0.3, C.BALCONY_DEPTH]} />
-      </mesh>
-      <mesh position={[0, C.STOREY_Y - 0.16, C.BALCONY_Z + 0.04]} material={a.mats.teal}>
-        <boxGeometry args={[C.HALF_W * 2, 0.34, 0.14]} />
-      </mesh>
-      {/* The underside, lit by a strip of warm lamps fixed to the soffit. */}
-      {[-16, -8, 0, 8, 16].map((x) => (
-        <mesh key={x} position={[x, C.BALCONY_SOFFIT_Y - 0.02, C.BALCONY_Z - 0.9]} material={a.mats.bulb}>
-          <boxGeometry args={[1.3, 0.04, 0.08]} />
-        </mesh>
-      ))}
-      <pointLight
-        position={[0, C.BALCONY_SOFFIT_Y - 0.25, C.BALCONY_Z - 0.6]}
-        color="#ffb27a"
-        intensity={5}
-        distance={13}
-        decay={1.7}
-      />
-      {/* Railing: two rails and posts, with a gap at the stair. */}
-      {[0.55, 0.95].map((h) => (
-        <mesh key={h} position={[railCenter, C.STOREY_Y + h, C.BALCONY_Z + 0.01]} material={a.mats.teal}>
-          <boxGeometry args={[railSpan, 0.06, 0.06]} />
-        </mesh>
-      ))}
-      {Array.from({ length: postCount }, (_, i) => {
-        const x = -C.HALF_W + 1.2 + (i / (postCount - 1)) * (railSpan - 2.4);
-        return (
-          <mesh key={i} position={[x, C.STOREY_Y + 0.55, C.BALCONY_Z + 0.01]} material={a.mats.teal}>
-            <boxGeometry args={[0.06, 1.1, 0.06]} />
-          </mesh>
-        );
-      })}
-      {/* Towels left over the rail. */}
-      {[
-        { x: -9.4, color: a.mats.towelPink },
-        { x: -2.2, color: a.mats.towelCream },
-        { x: 7.6, color: a.mats.teal },
-        { x: 12.4, color: a.mats.towelPink },
-      ].map((towel) => (
-        <group key={towel.x} position={[towel.x, C.STOREY_Y + 0.66, C.BALCONY_Z + 0.02]}>
-          <mesh material={towel.color} castShadow>
-            <boxGeometry args={[0.58, 0.52, 0.035]} />
-          </mesh>
-          <mesh position={[0, 0.26, 0]} rotation={[Math.PI / 2, 0, 0]} material={towel.color}>
-            <cylinderGeometry args={[0.035, 0.035, 0.58, 8]} />
-          </mesh>
-        </group>
-      ))}
-
-      {/* Posts that carry the balcony. */}
-      {C.BALCONY_POSTS.map((x) => (
-        <mesh key={x} position={[x, C.BALCONY_SOFFIT_Y / 2, C.BALCONY_POST_Z]} material={a.mats.cream} castShadow>
-          <boxGeometry args={[0.2, C.BALCONY_SOFFIT_Y, 0.2]} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-function Stair({ a }: { a: Assets }) {
-  const tread = (C.STAIR_Z1 - C.STAIR_Z0) / C.STAIR_STEPS;
-  const width = C.STAIR_X1 - C.STAIR_X0;
-  const cx = (C.STAIR_X0 + C.STAIR_X1) / 2;
-  const angle = Math.atan2(C.STOREY_Y, C.STAIR_Z1 - C.STAIR_Z0);
-  const length = Math.hypot(C.STOREY_Y, C.STAIR_Z1 - C.STAIR_Z0);
-
-  return (
-    <group name="stair">
-      {Array.from({ length: C.STAIR_STEPS }, (_, i) => {
-        const top = C.STOREY_Y * (1 - i / C.STAIR_STEPS);
-        const z = C.STAIR_Z0 + (i + 0.5) * tread;
-        return (
-          <mesh key={i} position={[cx, top / 2, z]} material={a.mats.cream} castShadow>
-            <boxGeometry args={[width, top, tread + 0.02]} />
-          </mesh>
-        );
-      })}
-      {/* The step boxes share one closed side, so no separate stringer is
-          needed; a second sloped panel here only z-fought the tread faces. */}
-      <mesh
-        position={[C.STAIR_X0 - 0.06, C.STOREY_Y / 2 + 0.9, (C.STAIR_Z0 + C.STAIR_Z1) / 2]}
-        rotation={[angle, 0, 0]}
-        material={a.mats.teal}>
-        <boxGeometry args={[0.07, 0.07, length]} />
-      </mesh>
-      {[0, 0.25, 0.5, 0.75, 1].map((t) => {
-        const z = C.STAIR_Z0 + t * (C.STAIR_Z1 - C.STAIR_Z0);
-        const y = C.STOREY_Y * (1 - t);
-        return (
-          <mesh key={t} position={[C.STAIR_X0 - 0.06, y + 0.45, z]} material={a.mats.teal}>
-            <boxGeometry args={[0.05, 0.9, 0.05]} />
-          </mesh>
-        );
-      })}
     </group>
   );
 }
@@ -1374,8 +1004,8 @@ function Gate({ a }: { a: Assets }) {
   );
 
   const wallX = C.HALF_W - 0.15;
-  const northLen = C.GATE_PYLON_Z[0] - 0.3 - -C.HALF_L;
-  const southLen = C.HALF_L - (C.GATE_PYLON_Z[1] + 0.3);
+  const northLen = C.MOTEL_DOOR_Z - C.GATE_WIDTH / 2 + 0.05 - -C.HALF_L;
+  const southLen = C.HALF_L - (C.MOTEL_DOOR_Z + C.GATE_WIDTH / 2 - 0.05);
 
   return (
     <group name="gate">
@@ -1394,37 +1024,6 @@ function Gate({ a }: { a: Assets }) {
           <boxGeometry args={[0.4, 0.07, s.d]} />
         </mesh>
       ))}
-      {/* Pylons and header. */}
-      {C.GATE_PYLON_Z.map((z) => (
-        <group key={z} position={[wallX, 0, z]}>
-          <mesh position={[0, C.GATE_HEIGHT / 2, 0]} material={a.mats.stuccoFlat} castShadow receiveShadow>
-            <boxGeometry args={[0.7, C.GATE_HEIGHT, 0.6]} />
-          </mesh>
-          <mesh position={[0, C.GATE_HEIGHT + 0.04, 0]} material={a.mats.cream}>
-            <boxGeometry args={[0.86, 0.1, 0.76]} />
-          </mesh>
-        </group>
-      ))}
-      <mesh position={[wallX, 4.6, C.MOTEL_DOOR_Z]} material={a.mats.stuccoFlat} castShadow>
-        <boxGeometry args={[0.7, 1.5, C.GATE_PYLON_Z[1] - C.GATE_PYLON_Z[0] + 0.6]} />
-      </mesh>
-      <mesh position={[wallX, 5.42, C.MOTEL_DOOR_Z]} material={a.mats.cream}>
-        <boxGeometry args={[0.9, 0.1, 3.8]} />
-      </mesh>
-      <mesh position={[wallX - 0.36, 4.9, C.MOTEL_DOOR_Z]} rotation={[0, -Math.PI / 2, 0]} material={a.mats.gateBoard}>
-        <planeGeometry args={[2.9, 0.72]} />
-      </mesh>
-      <mesh position={[wallX + 0.36, 4.9, C.MOTEL_DOOR_Z]} rotation={[0, Math.PI / 2, 0]} material={a.mats.gateBoard}>
-        <planeGeometry args={[2.9, 0.72]} />
-      </mesh>
-
-      {/* Jambs and transom close the opening around the 1.9 m door. */}
-      {[C.MOTEL_DOOR_Z - 1.05, C.MOTEL_DOOR_Z + 1.05].map((z) => (
-        <mesh key={z} position={[wallX, 2.2, z]} material={a.mats.stuccoFlat} castShadow>
-          <boxGeometry args={[0.7, 4.4, 0.3]} />
-        </mesh>
-      ))}
-
       {/* The door itself, warm light under it. */}
       <group position={[C.MOTEL_DOOR_X, 0, C.MOTEL_DOOR_Z]} rotation={[0, -Math.PI / 2, 0]}>
         {/* Explicit, so the clone never inherits a transform from the cached
@@ -1438,13 +1037,6 @@ function Gate({ a }: { a: Assets }) {
         </mesh>
         <pointLight position={[0, 0.18, 0.8]} color="#ffb27a" intensity={2.6} distance={4.5} decay={2} />
       </group>
-      {/* The plaque, on the inside face of the south pylon. */}
-      <mesh
-        position={[wallX - 0.355, 1.6, C.GATE_PYLON_Z[1]]}
-        rotation={[0, -Math.PI / 2, 0]}
-        material={a.mats.golden}>
-        <planeGeometry args={[0.52, 0.26]} />
-      </mesh>
     </group>
   );
 }
@@ -1535,43 +1127,9 @@ function Palms({ a }: { a: Assets }) {
   );
 }
 
-function Loungers({ a }: { a: Assets }) {
+function Parasols({ a }: { a: Assets }) {
   return (
-    <group name="loungers">
-      {C.LOUNGERS.map(([x, z], i) => (
-        <group key={i} position={[x, 0, z]} rotation={[0, 0.02 * (i - 1.5), 0]}>
-          {/* Frame and legs. */}
-          {[-0.29, 0.29].map((dx) => (
-            <mesh key={dx} position={[dx, 0.34, 0]} material={a.mats.chrome} castShadow>
-              <boxGeometry args={[0.05, 0.05, 1.75]} />
-            </mesh>
-          ))}
-          {[-0.7, 0.7].map((dz) =>
-            [-0.29, 0.29].map((dx) => (
-              <mesh key={`${dz}${dx}`} position={[dx, 0.17, dz]} material={a.mats.chrome}>
-                <boxGeometry args={[0.05, 0.34, 0.05]} />
-              </mesh>
-            )),
-          )}
-          {/* Seat and tilted back. */}
-          <mesh position={[0, 0.37, 0.05]} material={a.mats.towelPink} castShadow>
-            <boxGeometry args={[0.68, 0.07, 1.35]} />
-          </mesh>
-          <mesh position={[0, 0.6, 0.86]} rotation={[-0.62, 0, 0]} material={a.mats.towelCream} castShadow>
-            <boxGeometry args={[0.68, 0.06, 0.7]} />
-          </mesh>
-          {i === 1 && (
-            <>
-              <mesh position={[0, 0.44, 0.25]} rotation={[-0.04, 0.18, 0]} material={a.mats.cream}>
-                <boxGeometry args={[0.36, 0.06, 0.8]} />
-              </mesh>
-              <mesh position={[0.05, 0.49, 0.42]} material={a.mats.towelPink}>
-                <boxGeometry args={[0.3, 0.08, 0.28]} />
-              </mesh>
-            </>
-          )}
-        </group>
-      ))}
+    <group name="parasols">
       {/* Two parasols, furled a little. */}
       {C.UMBRELLAS.map(([x, z], i) => (
         <group key={i} position={[x, 0, z]}>
@@ -1616,11 +1174,14 @@ function PoolsideTable({ a }: { a: Assets }) {
   }, []);
 
   return (
-    <group position={[C.TABLE[0], 0, C.TABLE[1]]} rotation={[0, 0.35, 0]}>
+    <>
+    {[chairA, chairB].map((chair, i) => {
+      const { at, yaw } = C.TABLE_CHAIRS[i];
+      return <primitive key={i} object={chair} position={[at[0], 0, at[1]]} rotation={[0, yaw, 0]} />;
+    })}
+    <group position={[C.TABLE[0], 0, C.TABLE[1]]} rotation={[0, C.TABLE_YAW, 0]}>
       <primitive ref={tableRef} object={table} />
       <primitive object={boombox} position={[0.3, top, -0.1]} rotation={[0, 0.7, 0]} />
-      <primitive object={chairA} position={[-2.1, 0, 1.25]} rotation={[0, 0.7, 0]} />
-      <primitive object={chairB} position={[2.1, 0, 1.1]} rotation={[0, -0.6, 0]} />
       {/* Two glasses, left from the afternoon. */}
       {[
         { p: [-0.55, 0.2] as const, h: 0.14 },
@@ -1638,6 +1199,7 @@ function PoolsideTable({ a }: { a: Assets }) {
         <cylinderGeometry args={[0.012, 0.012, 0.13, 6]} />
       </mesh>
     </group>
+    </>
   );
 }
 
@@ -1646,100 +1208,6 @@ function PoolsideTable({ a }: { a: Assets }) {
 function Fittings({ a }: { a: Assets }) {
   return (
     <group name="fittings">
-      {/* Vending machine, facing into the courtyard. */}
-      <group position={[C.VENDING[0], 0, C.VENDING[1]]} rotation={[0, -Math.PI / 2, 0]}>
-        <mesh position={[0, 0.95, 0]} material={a.mats.dark} castShadow>
-          <boxGeometry args={[1.5, 1.9, 0.8]} />
-        </mesh>
-        <mesh position={[0, 0.95, 0.405]} material={a.mats.vending}>
-          <planeGeometry args={[1.42, 1.82]} />
-        </mesh>
-        <mesh position={[0, 2.0, 0.1]} material={a.mats.teal}>
-          <boxGeometry args={[1.55, 0.16, 0.9]} />
-        </mesh>
-        <pointLight position={[0, 1.1, 0.9]} color="#7fe8ff" intensity={2.4} distance={5} decay={2} />
-      </group>
-
-      {/* Ice machine. */}
-      <group position={[C.ICE[0], 0, C.ICE[1]]} rotation={[0, -Math.PI / 2, 0]}>
-        <mesh position={[0, 0.95, 0]} material={a.mats.white} castShadow>
-          <boxGeometry args={[1.15, 1.9, 0.9]} />
-        </mesh>
-        <mesh position={[0, 2.0, 0]} material={a.mats.teal}>
-          <boxGeometry args={[1.2, 0.14, 0.95]} />
-        </mesh>
-        <mesh position={[0, 0.95, 0.456]} material={a.mats.ice}>
-          <planeGeometry args={[0.78, 0.39]} />
-        </mesh>
-        {[0.52, 1.24].map((y) => (
-          <mesh key={y} position={[0, y, 0.46]} material={a.mats.chrome}>
-            <boxGeometry args={[0.86, 0.03, 0.02]} />
-          </mesh>
-        ))}
-        <mesh position={[0, 0.32, 0.46]} material={a.mats.dark}>
-          <boxGeometry args={[0.7, 0.28, 0.04]} />
-        </mesh>
-      </group>
-
-      {/* Payphone, on its own post in front of the low east wall, under a
-          small hood. */}
-      <group position={[C.PAYPHONE[0], 0, C.PAYPHONE[1]]} rotation={[0, -Math.PI / 2, 0]}>
-        <mesh position={[0, 1.0, -0.17]} material={a.mats.chrome} castShadow>
-          <boxGeometry args={[0.1, 2.0, 0.1]} />
-        </mesh>
-        <mesh position={[0, 2.02, 0.0]} material={a.mats.teal} castShadow>
-          <boxGeometry args={[0.62, 0.05, 0.46]} />
-        </mesh>
-        <mesh position={[0, 1.55, -0.125]} material={a.mats.teal}>
-          <boxGeometry args={[0.58, 0.9, 0.02]} />
-        </mesh>
-      </group>
-      <group position={[C.PAYPHONE[0], 1.35, C.PAYPHONE[1]]} rotation={[0, -Math.PI / 2, 0]}>
-        <mesh material={a.mats.dark} castShadow>
-          <boxGeometry args={[0.42, 0.62, 0.22]} />
-        </mesh>
-        <mesh position={[-0.12, -0.02, 0.14]} rotation={[0.1, 0, 0]} material={a.mats.dark}>
-          <boxGeometry args={[0.11, 0.36, 0.08]} />
-        </mesh>
-        <mesh position={[0.12, 0.02, 0.13]} material={a.mats.chrome}>
-          <cylinderGeometry args={[0.035, 0.035, 0.3, 8]} />
-        </mesh>
-        <mesh position={[0, 0.5, 0.02]} material={a.mats.phone}>
-          <planeGeometry args={[0.34, 0.17]} />
-        </mesh>
-        {/* The cord, going nowhere. */}
-        <mesh position={[0, -0.4, 0.16]} rotation={[0, 0, 0.2]} material={a.mats.frame}>
-          <torusGeometry args={[0.16, 0.012, 6, 18, Math.PI]} />
-        </mesh>
-      </group>
-
-      {/* The maid's cart, parked under the balcony and forgotten. */}
-      <group position={[C.MAID_CART[0], 0, C.MAID_CART[1]]} rotation={[0, 0.2, 0]}>
-        <mesh position={[0, 0.82, 0]} material={a.mats.dark} castShadow>
-          <boxGeometry args={[1.15, 0.08, 0.7]} />
-        </mesh>
-        <mesh position={[0, 0.4, 0]} material={a.mats.chrome}>
-          <boxGeometry args={[1.05, 0.04, 0.62]} />
-        </mesh>
-        {[-0.48, 0.48].map((dx) =>
-          [-0.28, 0.28].map((dz) => (
-            <mesh key={`${dx}${dz}`} position={[dx, 0.4, dz]} material={a.mats.chrome}>
-              <boxGeometry args={[0.04, 0.8, 0.04]} />
-            </mesh>
-          )),
-        )}
-        {[-0.3, 0.05, 0.4].map((dz, i) => (
-          <mesh key={dz} position={[0, 0.53, dz]} rotation={[0, 0, Math.PI / 2]} material={i % 2 ? a.mats.towelCream : a.mats.towelPink}>
-            <cylinderGeometry args={[0.11, 0.11, 0.8, 12]} />
-          </mesh>
-        ))}
-        {[-0.35, 0.2].map((dx) => (
-          <mesh key={dx} position={[dx, 0.92, 0.18]} material={a.mats.teal}>
-            <boxGeometry args={[0.16, 0.24, 0.16]} />
-          </mesh>
-        ))}
-      </group>
-
       {/* Pool rules on a post. */}
       <group position={[C.POOL_SIGN[0], 0, C.POOL_SIGN[1]]}>
         <mesh position={[0, 0.72, -0.09]} material={a.mats.chrome}>
@@ -1775,14 +1243,11 @@ function Fittings({ a }: { a: Assets }) {
         ))}
       </group>
 
-      {/* "ICE" light spilling from the machine. Kept dim so the white
-          cabinet does not blow out into a vertical band. */}
-      <pointLight position={[C.ICE[0] - 1.25, 1.15, C.ICE[1]]} color="#bff4ff" intensity={0.55} distance={3} decay={2} />
     </group>
   );
 }
 
-function Venus() {
+function Venus({ a }: { a: Assets }) {
   const venus = useFittedModel(MODEL.venus, 2.05);
   return (
     <group position={[C.VENUS[0], 0, C.VENUS[1]]}>
@@ -1790,7 +1255,7 @@ function Venus() {
         <boxGeometry args={[1.35, C.VENUS_PLINTH_H, 1.35]} />
         <meshStandardMaterial color="#d8c3b8" roughness={0.8} />
       </mesh>
-      <Fitted model={venus} position={[0, C.VENUS_PLINTH_H, 0]} rotation={[0, 0.9, 0]} />
+      <Fitted model={venus} position={[0, C.VENUS_PLINTH_H, 0]} rotation={[0, 0.9, 0]} material={a.mats.marble} />
     </group>
   );
 }
@@ -1852,10 +1317,12 @@ function PoolPlant({ a }: { a: Assets }) {
   );
   return (
     <group name="pool-plant">
-      <mesh position={[cx, C.PLANT_H / 2, cz]} material={a.mats.stuccoFlat} castShadow receiveShadow>
+      {/* It casts no shadow: with the sun this low, it would draw a hard line
+          across the gate, on the far side of the court. */}
+      <mesh position={[cx, C.PLANT_H / 2, cz]} material={a.mats.stuccoFlat} receiveShadow>
         <boxGeometry args={[w, C.PLANT_H, d]} />
       </mesh>
-      <mesh position={[cx, C.PLANT_H + 0.05, cz]} material={a.mats.cream} castShadow>
+      <mesh position={[cx, C.PLANT_H + 0.05, cz]} material={a.mats.cream}>
         <boxGeometry args={[w + 0.24, 0.1, d + 0.24]} />
       </mesh>
       {/* A teal tile band, and the door. */}
