@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Euler, MathUtils, Vector3 } from "three";
 import { patchHeight, type Footprint, type Level, type SpawnPoint } from "../levels";
@@ -78,8 +78,10 @@ export function usePlayerController(
     lastJumpPeakY: (spawn.y ?? level.floorY) + PLAYER_EYE_HEIGHT,
   });
 
-  // Spawn (and respawn whenever the level or spawn point changes).
-  useEffect(() => {
+  // Spawn (and respawn whenever the level or spawn point changes). In a layout
+  // effect, so that no frame is drawn from where the camera was before: at
+  // the start that's the Canvas's default, 30 m up in the air.
+  useLayoutEffect(() => {
     camera.position.set(
       spawn.x,
       (spawn.y ?? level.floorY) + PLAYER_EYE_HEIGHT,

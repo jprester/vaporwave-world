@@ -93,10 +93,14 @@ export function markWorldFailed(world: WorldId) {
   if (snapshot.phase === "out" && snapshot.destination === world) {
     abortTrip(snapshot.world, world);
   }
+  // Don't keep the loading screen up for a world that won't come.
+  if (snapshot.world === world && !snapshot.opened) update({ opened: true });
 }
 
 interface Snapshot {
   world: WorldId;
+  // The first world has been drawn, so the loading screen can go.
+  opened: boolean;
   // Where the current transition is heading (equals `world` when idle).
   destination: WorldId;
   phase: TransitionPhase;
@@ -117,6 +121,7 @@ interface Snapshot {
 const start = initialWorld();
 let snapshot: Snapshot = {
   world: start,
+  opened: false,
   destination: start,
   phase: "idle",
   cameFrom: DEFAULT_ORIGIN[start],
@@ -199,6 +204,7 @@ export function travel(to?: WorldId) {
 
 // The world just swapped in has drawn its first frames: fade back in.
 export function worldDrawn(world: WorldId) {
+  if (snapshot.world === world && !snapshot.opened) update({ opened: true });
   if (snapshot.phase !== "out" || snapshot.world !== world || snapshot.destination !== world) return;
   const token = tripId;
   update({ phase: "in" });
