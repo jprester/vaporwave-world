@@ -75,6 +75,9 @@ export interface Level {
   floors?: FloorPatch[];
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   colliders: Footprint[];
+  // How much room the player takes up, where the default (PLAYER_RADIUS,
+  // 1.2 m) is too stout for the furniture. The colliders must then be tight.
+  playerRadius?: number;
   spawn: SpawnPoint;
   // Where the player appears when arriving from each neighbouring world: in
   // front of the door they came through, facing into the room.
@@ -332,11 +335,13 @@ export const MOTEL_LEVEL: Level = {
   floorY: 0,
   floors: MOTEL.FLOORS,
   bounds: {
-    minX: -MOTEL.HALF_W,
-    maxX: MOTEL.HALF_W,
+    // The faces of the courtyard's walls.
+    minX: -MOTEL.HALF_W + 0.3,
+    maxX: MOTEL.HALF_W - 0.3,
     minZ: -MOTEL.HALF_L,
-    maxZ: MOTEL.HALF_L,
+    maxZ: MOTEL.HALF_L - 0.3,
   },
+  playerRadius: MOTEL.PLAYER_RADIUS,
   colliders: [...MOTEL.COLLIDERS, ...MOTEL_DOORS.map(doorFootprint)],
   spawn: { x: 0, z: 12, yaw: 0 },
   arrivals: {

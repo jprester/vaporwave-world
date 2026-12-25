@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Euler, MathUtils, Vector3 } from "three";
 import { patchHeight, type Footprint, type Level, type SpawnPoint } from "../levels";
@@ -78,8 +78,10 @@ export function usePlayerController(
     lastJumpPeakY: (spawn.y ?? level.floorY) + PLAYER_EYE_HEIGHT,
   });
 
-  // Spawn (and respawn whenever the level or spawn point changes).
-  useEffect(() => {
+  // Spawn (and respawn whenever the level or spawn point changes). In a layout
+  // effect, so that no frame is drawn from where the camera was before: at
+  // the start that's the Canvas's default, 30 m up in the air.
+  useLayoutEffect(() => {
     camera.position.set(
       spawn.x,
       (spawn.y ?? level.floorY) + PLAYER_EYE_HEIGHT,
@@ -225,23 +227,23 @@ export function usePlayerController(
     camera.position.addScaledVector(velocity, delta);
     lastJumpPeakY.current = Math.max(lastJumpPeakY.current, camera.position.y);
 
-    const { bounds } = level;
+    const { bounds, playerRadius = PLAYER_RADIUS } = level;
     camera.position.x = MathUtils.clamp(
       camera.position.x,
-      bounds.minX + PLAYER_RADIUS,
-      bounds.maxX - PLAYER_RADIUS,
+      bounds.minX + playerRadius,
+      bounds.maxX - playerRadius,
     );
     camera.position.z = MathUtils.clamp(
       camera.position.z,
-      bounds.minZ + PLAYER_RADIUS,
-      bounds.maxZ - PLAYER_RADIUS,
+      bounds.minZ + playerRadius,
+      bounds.maxZ - playerRadius,
     );
 
     const feetY = camera.position.y - PLAYER_EYE_HEIGHT;
     for (const box of level.colliders) {
       if (box.y0 !== undefined && feetY + BODY_HEIGHT <= box.y0) continue;
       if (box.y1 !== undefined && feetY >= box.y1) continue;
-      pushOutOfFootprint(camera, velocity, box);
+      pushOutOfFootprint(camera, velocity, box, playerRadius);
     }
 
     // Stand on the floor under you: land on it, climb a ramp, or follow it
@@ -306,9 +308,10 @@ export function pushOutOfFootprint(
   camera: { position: Vector3 },
   velocity: Vector3,
   { cx, cz, w, d }: Footprint,
+  radius = PLAYER_RADIUS,
 ) {
-  const halfX = w / 2 + PLAYER_RADIUS;
-  const halfZ = d / 2 + PLAYER_RADIUS;
+  const halfX = w / 2 + radius;
+  const halfZ = d / 2 + radius;
   const dx = camera.position.x - cx;
   const dz = camera.position.z - cz;
   if (Math.abs(dx) >= halfX || Math.abs(dz) >= halfZ) return;

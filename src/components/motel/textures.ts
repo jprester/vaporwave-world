@@ -1,5 +1,6 @@
 import {
   CanvasTexture,
+  NoColorSpace,
   RepeatWrapping,
   SRGBColorSpace,
 } from "three";
@@ -32,7 +33,7 @@ export function makeDeckTexture(repeat: [number, number] = [11, 10]) {
   const [c, ctx] = canvas(1024, 1024);
   const r = mulberry32(41);
   const slab = 256;
-  const tones = ["#cbb2ae", "#d4bcb5", "#c6aaa8", "#d8c2ba"];
+  const tones = ["#cdb4c6", "#d9c0cc", "#c4a6c0", "#dfcbd3"];
   for (let i = 0; i < 4; i++) {
     for (let j = 0; j < 4; j++) {
       ctx.fillStyle = tones[Math.floor(r() * tones.length)];
@@ -146,109 +147,6 @@ export function makePoolTileTexture(repeat: [number, number] = [8, 8]) {
   return texture(c, repeat);
 }
 
-// What you see through a motel window: a gap in the curtains, a room behind.
-// `kind` picks the room: still lit, lit by a television, or dark.
-export function makeCurtainTexture(kind: "warm" | "tv" | "dark") {
-  const [c, ctx] = canvas(512, 512);
-  const r = mulberry32(kind === "warm" ? 31 : kind === "tv" ? 32 : 33);
-
-  ctx.fillStyle = kind === "warm" ? "#3a2028" : kind === "tv" ? "#141c30" : "#151322";
-  ctx.fillRect(0, 0, 512, 512);
-
-  // The room beyond the glass, inset a little.
-  const x0 = 62;
-  const x1 = 450;
-  if (kind === "warm") {
-    const g = ctx.createRadialGradient(256, 300, 10, 256, 300, 300);
-    g.addColorStop(0, "#ffdb9b");
-    g.addColorStop(0.45, "#e89b62");
-    g.addColorStop(1, "#5a2a3a");
-    ctx.fillStyle = g;
-    ctx.fillRect(x0, 40, x1 - x0, 452);
-    // Headboard and a lamp.
-    ctx.fillStyle = "#6d3a3e";
-    ctx.fillRect(110, 250, 292, 150);
-    ctx.fillStyle = "#5a2a30";
-    ctx.fillRect(130, 270, 252, 70);
-    ctx.fillStyle = "#ffd9a2";
-    ctx.beginPath();
-    ctx.moveTo(390, 300);
-    ctx.lineTo(430, 340);
-    ctx.lineTo(350, 340);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "#ffe9c4";
-    ctx.fillRect(384, 340, 12, 40);
-  } else if (kind === "tv") {
-    const g = ctx.createRadialGradient(300, 300, 10, 300, 300, 340);
-    g.addColorStop(0, "#bfe7ff");
-    g.addColorStop(0.35, "#4b78c8");
-    g.addColorStop(1, "#151a34");
-    ctx.fillStyle = g;
-    ctx.fillRect(x0, 40, x1 - x0, 452);
-    // A television, on, and the end of a bed.
-    ctx.fillStyle = "#0d1522";
-    ctx.fillRect(160, 210, 120, 96);
-    ctx.fillStyle = "#9fe4ff";
-    ctx.fillRect(170, 220, 100, 70);
-    ctx.fillStyle = "rgba(255,255,255,0.35)";
-    for (let y = 222; y < 290; y += 5) ctx.fillRect(170, y, 100, 2);
-    ctx.fillStyle = "#22304c";
-    ctx.fillRect(110, 360, 290, 100);
-  } else {
-    const g = ctx.createLinearGradient(0, 40, 0, 492);
-    g.addColorStop(0, "#26314c");
-    g.addColorStop(1, "#141322");
-    ctx.fillStyle = g;
-    ctx.fillRect(x0, 40, x1 - x0, 452);
-    ctx.fillStyle = "rgba(130,160,210,0.18)";
-    ctx.fillRect(150, 250, 210, 120);
-  }
-
-  // Curtains: two folded panels, drawn over the room.
-  const curtain = (x: number, w: number, col: string) => {
-    ctx.fillStyle = col;
-    ctx.beginPath();
-    ctx.moveTo(x, 24);
-    ctx.lineTo(x + w, 24);
-    ctx.lineTo(x + w, 490);
-    ctx.lineTo(x, 490);
-    ctx.closePath();
-    ctx.fill();
-    for (let k = 1; k < 7; k++) {
-      const fx = x + (w * k) / 7;
-      ctx.strokeStyle = "rgba(0,0,0,0.22)";
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(fx, 30);
-      ctx.lineTo(fx + 8, 486);
-      ctx.stroke();
-      ctx.strokeStyle = "rgba(255,255,255,0.08)";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(fx + 7, 30);
-      ctx.lineTo(fx + 15, 486);
-      ctx.stroke();
-    }
-  };
-  const col = kind === "warm" ? "#8d454f" : kind === "tv" ? "#3f4a70" : "#2a2a44";
-  curtain(0, 96, col);
-  curtain(416, 96, col);
-
-  // A valance across the top, and a diagonal reflection on the glass.
-  ctx.fillStyle = kind === "warm" ? "#6f333e" : kind === "tv" ? "#2a3352" : "#211f36";
-  ctx.fillRect(0, 0, 512, 34);
-  ctx.strokeStyle = "rgba(255,255,255,0.12)";
-  ctx.lineWidth = 26;
-  ctx.beginPath();
-  ctx.moveTo(40, 500);
-  ctx.lineTo(470, 60);
-  ctx.stroke();
-
-  ctx.globalAlpha = 0.4 + r() * 0.05;
-  return texture(c);
-}
-
 // Brass room number, screwed to the door.
 export function makeNumberTexture(n: number) {
   const [c, ctx] = canvas(128, 128);
@@ -341,7 +239,7 @@ export function makeMotelBoardTexture() {
   ctx.fillStyle = "#d9b79a";
   ctx.font = "500 30px Helvetica, Arial, sans-serif";
   ctx.letterSpacing = "5px";
-  ctx.fillText("COLOR TV · AIR CONDITIONED · POOL", 396, 400);
+  ctx.fillText("COLOR TV · AIR CONDITIONED · POOL", 396, 400, 560);
   ctx.letterSpacing = "0px";
 
   // A few dead bulbs in the border.
@@ -375,53 +273,6 @@ export function makeGateBoardTexture() {
   ctx.font = "500 32px Helvetica, Arial, sans-serif";
   ctx.letterSpacing = "10px";
   ctx.fillText("WELCOME", 512, 194);
-  return texture(c);
-}
-
-// A vending machine front: cold drinks, and one row that's sold out.
-export function makeVendingTexture() {
-  const [c, ctx] = canvas(256, 512);
-  const r = mulberry32(5);
-  ctx.fillStyle = "#11162a";
-  ctx.fillRect(0, 0, 256, 512);
-  const head = ctx.createLinearGradient(0, 0, 0, 80);
-  head.addColorStop(0, "#ff7aa2");
-  head.addColorStop(1, "#8a3d78");
-  ctx.fillStyle = head;
-  ctx.fillRect(8, 8, 240, 70);
-  ctx.fillStyle = "#fff4dd";
-  ctx.font = "bold 34px Helvetica, Arial, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("COLD DRINKS", 128, 44);
-  const cans = ["#ff6b84", "#63d7d1", "#ffd36e", "#b48cff", "#7fe3a2", "#ff9b57"];
-  for (let row = 0; row < 4; row++) {
-    for (let col = 0; col < 3; col++) {
-      const x = 26 + col * 72;
-      const y = 106 + row * 88;
-      ctx.fillStyle = "#242b45";
-      ctx.fillRect(x - 4, y - 4, 56, 74);
-      if (row === 2 && col === 1) {
-        ctx.fillStyle = "#0d1020";
-        ctx.fillRect(x + 2, y + 2, 44, 62);
-        ctx.fillStyle = "#6d5670";
-        ctx.font = "10px Helvetica, Arial, sans-serif";
-        ctx.fillText("SOLD", x + 24, y + 28);
-        ctx.fillText("OUT", x + 24, y + 40);
-      } else {
-        ctx.fillStyle = cans[Math.floor(r() * cans.length)];
-        ctx.fillRect(x + 2, y + 2, 44, 62);
-        ctx.fillStyle = "rgba(255,255,255,0.55)";
-        ctx.fillRect(x + 8, y + 10, 5, 46);
-        ctx.fillStyle = "rgba(0,0,0,0.25)";
-        ctx.fillRect(x + 2, y + 40, 44, 8);
-      }
-    }
-  }
-  ctx.fillStyle = "#0a0d18";
-  ctx.fillRect(20, 456, 216, 34);
-  ctx.fillStyle = "#5be0c8";
-  ctx.fillRect(30, 464, 60, 8);
   return texture(c);
 }
 
@@ -550,23 +401,19 @@ export function makeSmallSignTexture(top: string, bottom: string) {
   return texture(c);
 }
 
-// The motel's name, painted along the parapet in tall teal capitals with a
-// cream keyline. Transparent around the letters, so the stucco shows.
-export function makeParapetLetteringTexture() {
-  const [c, ctx] = canvas(2048, 128);
-  ctx.clearRect(0, 0, 2048, 128);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.font = "bold 96px 'Arial Black', Helvetica, Arial, sans-serif";
-  // Spread the letters out the way a sign painter would.
-  const text = "S U N S E T   M O T E L";
-  ctx.lineJoin = "round";
-  ctx.lineWidth = 12;
-  ctx.strokeStyle = "#f2ddc6";
-  ctx.strokeText(text, 1024, 68);
-  ctx.fillStyle = "#1c6f70";
-  ctx.fillText(text, 1024, 68);
-  return texture(c);
+// Checkered tile for the pool's border: two by two, 0.4 m each.
+export function makeApronTexture() {
+  const [c, ctx] = canvas(256, 256);
+  for (let i = 0; i < 2; i++) {
+    for (let j = 0; j < 2; j++) {
+      ctx.fillStyle = (i + j) % 2 ? "#e77fae" : "#f8e6ea";
+      ctx.fillRect(i * 128, j * 128, 128, 128);
+      ctx.strokeStyle = "#a9718f";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(i * 128, j * 128, 128, 128);
+    }
+  }
+  return texture(c, [1, 1]);
 }
 
 // Lettering stencilled on the pool coping: teal on transparent.
@@ -579,5 +426,233 @@ export function makeCopingMarkTexture(text: string) {
   ctx.textBaseline = "middle";
   ctx.font = "bold 86px Helvetica, Arial, sans-serif";
   ctx.fillText(text, w / 2, 68, w - 24);
+  return texture(c);
+}
+
+// Sprayed stucco, 2 m square: its colour (a faint mottle, tinted by the
+// material) and its relief. Both tile.
+export function makeStuccoRelief() {
+  const N = 512;
+  const r = mulberry32(90);
+  const layer = (cells: number) => {
+    const grid = Array.from({ length: cells * cells }, () => r());
+    const ease = (t: number) => t * t * (3 - 2 * t);
+    return (x: number, y: number) => {
+      const u = (x / N) * cells;
+      const v = (y / N) * cells;
+      const i = Math.floor(u);
+      const j = Math.floor(v);
+      const g = (a: number, b: number) => grid[(b % cells) * cells + (a % cells)];
+      const fu = ease(u - i);
+      const fv = ease(v - j);
+      return (
+        (g(i, j) * (1 - fu) + g(i + 1, j) * fu) * (1 - fv) +
+        (g(i, j + 1) * (1 - fu) + g(i + 1, j + 1) * fu) * fv
+      );
+    };
+  };
+  const [broad, lumps, fine] = [layer(5), layer(46), layer(84)];
+  const make = (shade: (x: number, y: number) => number) => {
+    const [c, ctx] = canvas(N, N);
+    const img = ctx.createImageData(N, N);
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++) {
+        const i = (y * N + x) * 4;
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = shade(x, y) * 255;
+        img.data[i + 3] = 255;
+      }
+    ctx.putImageData(img, 0, 0);
+    return texture(c, [0.5, 0.5]);
+  };
+  // Trowelled flat in places, rough in others.
+  const height = (x: number, y: number) => Math.max(0.42, lumps(x, y) * 0.65 + fine(x, y) * 0.35);
+  const bump = make(height);
+  bump.colorSpace = NoColorSpace;
+  const map = make((x, y) => 0.88 + broad(x, y) * 0.09 + (height(x, y) - 0.5) * 0.1);
+  return { map, bump };
+}
+
+// Glazed tiles for the dado: four across and four up in 0.8 m, with a teal
+// course at the top.
+export function makeDadoTexture() {
+  const [c, ctx] = canvas(512, 512);
+  const r = mulberry32(23);
+  const tones = ["#b03d7c", "#a53574", "#bb4886", "#ad3a80"];
+  ctx.fillStyle = "#e9bfd0";
+  ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 4; i++)
+    for (let j = 0; j < 4; j++) {
+      const [x, y] = [i * 128 + 3, j * 128 + 3];
+      ctx.fillStyle = j === 0 ? "#2f8f8d" : tones[Math.floor(r() * tones.length)];
+      ctx.fillRect(x, y, 122, 122);
+      const g = ctx.createLinearGradient(x, y, x + 122, y + 122);
+      g.addColorStop(0, "rgba(255,255,255,0.2)");
+      g.addColorStop(0.4, "rgba(255,255,255,0)");
+      g.addColorStop(1, "rgba(30,0,40,0.18)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x, y, 122, 122);
+    }
+  return texture(c, [1, 1]);
+}
+
+// The room behind a window: a bed, a lamp and a picture of the sunset, or a
+// bed lit by the television.
+export function makeRoomTexture(kind: "warm" | "tv") {
+  const [c, ctx] = canvas(1024, 640);
+  const warm = kind === "warm";
+  const wash = (x: number, y: number, r: number, stops: [number, string][]) => {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    stops.forEach(([t, col]) => g.addColorStop(t, col));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 1024, 640);
+  };
+  wash(warm ? 700 : 330, 330, 760, warm
+    ? [[0, "#ffd79a"], [0.3, "#ef9d6d"], [0.7, "#a94a63"], [1, "#4a2040"]]
+    : [[0, "#a9dcff"], [0.25, "#5a86d8"], [0.65, "#2b2f74"], [1, "#12122e"]]);
+  // Striped wallpaper.
+  ctx.fillStyle = warm ? "rgba(255,240,220,0.09)" : "rgba(200,220,255,0.06)";
+  for (let x = 0; x < 1024; x += 48) ctx.fillRect(x, 0, 24, 640);
+  // The picture over the bed.
+  const [px, py] = warm ? [390, 120] : [600, 130];
+  ctx.fillStyle = warm ? "#6e3440" : "#1d2148";
+  ctx.fillRect(px - 10, py - 10, 220, 150);
+  const sky = ctx.createLinearGradient(0, py, 0, py + 130);
+  sky.addColorStop(0, warm ? "#7b4a9c" : "#33408f");
+  sky.addColorStop(1, warm ? "#ff9b7c" : "#6f86d6");
+  ctx.fillStyle = sky;
+  ctx.fillRect(px, py, 200, 130);
+  ctx.fillStyle = warm ? "#ffe39a" : "#b9cdf5";
+  ctx.beginPath();
+  ctx.arc(px + 100, py + 88, 34, Math.PI, 0);
+  ctx.fill();
+  ctx.fillStyle = warm ? "#a24a74" : "#28306c";
+  ctx.fillRect(px, py + 88, 200, 42);
+  // Headboard, pillows and a made bed.
+  const round = (x: number, y: number, w: number, h: number, rad: number, col: string) => {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, rad);
+    ctx.fill();
+  };
+  const [bx, by] = warm ? [290, 330] : [540, 350];
+  round(bx, by, 400, 200, 40, warm ? "#8a3f4d" : "#262b60");
+  round(bx + 26, by + 60, 160, 80, 26, warm ? "#ffe9d2" : "#93a8de");
+  round(bx + 214, by + 60, 160, 80, 26, warm ? "#ffdcc4" : "#8197d2");
+  round(bx - 14, by + 118, 428, 260, 30, warm ? "#e8718f" : "#3d4796");
+  round(bx - 14, by + 118, 428, 44, 20, warm ? "#ffd9cc" : "#7f93d0");
+  if (warm) {
+    round(740, 470, 130, 170, 10, "#75364a");
+    round(790, 400, 26, 74, 10, "#d99a62");
+    ctx.shadowColor = "#ffe2a0";
+    ctx.shadowBlur = 60;
+    ctx.fillStyle = "#fff0c4";
+    ctx.beginPath();
+    ctx.moveTo(766, 300);
+    ctx.lineTo(842, 300);
+    ctx.lineTo(872, 402);
+    ctx.lineTo(736, 402);
+    ctx.fill();
+  } else {
+    round(190, 480, 250, 160, 10, "#171a3e");
+    round(206, 290, 220, 190, 16, "#1b1e40");
+    ctx.shadowColor = "#bfeaff";
+    ctx.shadowBlur = 70;
+    round(224, 308, 160, 140, 22, "#d8f4ff");
+  }
+  return texture(c);
+}
+
+// A drink's label, tinted by the can: a pale wave and a sun.
+export function makeCanTexture() {
+  const [c, ctx] = canvas(256, 128);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, 256, 128);
+  ctx.fillStyle = "#b9b0c4";
+  for (let k = 0; k < 2; k++) {
+    ctx.beginPath();
+    ctx.arc(64 + k * 128, 58, 22, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = "#6b5a80";
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  for (let x = 0; x <= 256; x += 4) ctx.lineTo(x, 84 + Math.sin((x / 64) * Math.PI) * 9);
+  ctx.stroke();
+  return texture(c);
+}
+
+export function makeTowelTexture(a: string, b: string) {
+  const [c, ctx] = canvas(64, 512);
+  for (let i = 0; i < 16; i++) {
+    ctx.fillStyle = i % 2 ? a : b;
+    ctx.fillRect(0, i * 32, 64, 32);
+  }
+  return texture(c);
+}
+
+// A line of lettering on a gradient panel, shrunk to fit.
+export function makeLabelTexture(text: string, w: number, h: number, from: string, to: string, ink: string) {
+  const [c, ctx] = canvas(w, h);
+  const g = ctx.createLinearGradient(0, 0, w, h);
+  g.addColorStop(0, from);
+  g.addColorStop(1, to);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = ink;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  let size = h * 0.64;
+  do ctx.font = `italic 800 ${size}px Helvetica, Arial, sans-serif`;
+  while (ctx.measureText(text).width > w * 0.88 && (size -= 2) > 8);
+  ctx.fillText(text, w / 2, h * 0.54);
+  return texture(c);
+}
+
+// The ice machine's sign: letters with snow on them.
+export function makeIceTexture() {
+  const [c, ctx] = canvas(1024, 512);
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, "#2f59c9");
+  g.addColorStop(0.6, "#4fc4e6");
+  g.addColorStop(1, "#d9f8ff");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 1024, 512);
+  const r = mulberry32(3);
+  ctx.fillStyle = "rgba(255,255,255,0.75)";
+  for (let i = 0; i < 60; i++) {
+    ctx.beginPath();
+    ctx.arc(r() * 1024, r() * 380, 2 + r() * 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "italic 900 300px 'Arial Black', Helvetica, Arial, sans-serif";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 34;
+  ctx.strokeStyle = "#17236b";
+  ctx.strokeText("ICE", 500, 222);
+  const face = ctx.createLinearGradient(0, 100, 0, 330);
+  face.addColorStop(0, "#ffffff");
+  face.addColorStop(0.36, "#ffffff");
+  face.addColorStop(0.42, "#ff9ccb");
+  face.addColorStop(1, "#ff4f9e");
+  ctx.fillStyle = face;
+  ctx.fillText("ICE", 500, 222);
+  ctx.fillStyle = "#17236b";
+  ctx.font = "700 62px Helvetica, Arial, sans-serif";
+  ctx.fillText("OPEN 24 HOURS", 512, 448);
+  return texture(c);
+}
+
+// A soft round pool of light, for adding to a wall.
+export function makeGlowTexture() {
+  const [c, ctx] = canvas(128, 128);
+  const g = ctx.createRadialGradient(64, 58, 0, 64, 64, 63);
+  g.addColorStop(0, "#ffffff");
+  g.addColorStop(0.25, "#7a7a7a");
+  g.addColorStop(0.6, "#1c1c1c");
+  g.addColorStop(1, "#000000");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
   return texture(c);
 }

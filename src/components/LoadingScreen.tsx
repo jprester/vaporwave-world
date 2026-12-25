@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useProgress } from "@react-three/drei";
+import { getSnapshot, subscribe } from "./worldStore";
 
 // Palette lifted straight from the scene so the loading screen matches what
 // loads behind it:
@@ -19,27 +20,28 @@ const SUN_CYAN = "#4cd9ff";
 // `useProgress`), which every `useGLTF` / `useLoader` call in the scene feeds.
 //
 // Rendered as a DOM overlay (a sibling of the Canvas, not a child), so it covers
-// the black canvas until assets are ready, then fades out and unmounts.
+// the canvas until the first world has been drawn (not just downloaded: its
+// shaders still have to compile), then fades out and unmounts.
 export default function LoadingScreen() {
-  const { active, progress } = useProgress();
+  const progress = useProgress((s) => s.progress);
+  const { opened } = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   const [done, setDone] = useState(false);
   const [unmounted, setUnmounted] = useState(false);
 
-  // Once the loading manager goes idle and progress has reached 100%, fade out,
-  // then stop rendering entirely so the overlay never blocks interaction.
+  // Once the world has drawn its first frames, fade out, then stop rendering entirely so the overlay never blocks interaction.
   useEffect(() => {
-    if (active || progress < 100) return;
-    const fade = window.setTimeout(() => setDone(true), 400);
-    const remove = window.setTimeout(() => setUnmounted(true), 1300);
+    if (!opened) return;
+    const fade = window.setTimeout(() => setDone(true), 100);
+    const remove = window.setTimeout(() => setUnmounted(true), 1000);
     return () => {
       window.clearTimeout(fade);
       window.clearTimeout(remove);
     };
-  }, [active, progress]);
+  }, [opened]);
 
   if (unmounted) return null;
 
-  const pct = Math.min(100, Math.round(progress));
+  const pct = opened ? 100 : Math.min(99, Math.round(progress));
 
   return (
     <div
