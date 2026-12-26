@@ -295,6 +295,8 @@ const FADE_BACKGROUND: Record<WorldId, string> = {
   lido: "radial-gradient(circle at 50% 50%, #ffffff 0%, #d4f7f3 45%, #f6c3df 100%)",
   // Night, with the held sunset low at the edges.
   planetarium: "radial-gradient(circle at 50% 30%, #1a1050 0%, #0b0720 55%, #5a1a4a 100%)",
+  // Lift doors closing.
+  intermission: "linear-gradient(90deg, #070505 0%, #120c0a 49.8%, #3a2a18 50%, #120c0a 50.2%, #070505 100%)",
 };
 
 function TransitionOverlay({

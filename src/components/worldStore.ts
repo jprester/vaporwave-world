@@ -15,6 +15,7 @@ export const WORLD_IDS = [
   "powerhouse",
   "lido",
   "planetarium",
+  "intermission",
 ] as const;
 export type WorldId = (typeof WORLD_IDS)[number];
 
@@ -33,11 +34,12 @@ const DOORS: Record<WorldId, WorldId[]> = {
   island: ["cave", "mall"],
   cave: ["island", "stockroom", "mall", "motel"],
   stockroom: ["cave", "mall", "powerhouse"],
-  mall: ["island", "cave", "stockroom", "planetarium"],
+  mall: ["island", "cave", "stockroom", "planetarium", "intermission"],
   motel: ["cave", "lido"],
   powerhouse: ["stockroom"],
   lido: ["motel"],
   planetarium: ["mall"],
+  intermission: ["mall"],
 };
 
 // The world you'd have come from when starting somewhere via ?world=.
@@ -50,6 +52,7 @@ const DEFAULT_ORIGIN: Record<WorldId, WorldId | null> = {
   powerhouse: "stockroom",
   lido: "motel",
   planetarium: "mall",
+  intermission: "mall",
 };
 
 // Worlds whose assets load lazily, the first time they're needed. The fade
@@ -62,6 +65,7 @@ const notReady = new Set<WorldId>([
   "powerhouse",
   "lido",
   "planetarium",
+  "intermission",
 ]);
 const READY_POLL_MS = 100;
 // How long the color stays up at most for the new world's first frames (a tab

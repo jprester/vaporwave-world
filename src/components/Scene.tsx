@@ -23,6 +23,7 @@ import {
   MALL_LEVEL,
   MOTEL_LEVEL,
   PLANETARIUM_LEVEL,
+  INTERMISSION_LEVEL,
   POWERHOUSE_LEVEL,
   STOCKROOM_LEVEL,
   type Level,
@@ -55,6 +56,7 @@ const MotelWorld = lazy(() => import("./motel/MotelWorld"));
 const PowerhouseWorld = lazy(() => import("./powerhouse/PowerhouseWorld"));
 const LidoWorld = lazy(() => import("./lido/LidoWorld"));
 const PlanetariumWorld = lazy(() => import("./planetarium/PlanetariumWorld"));
+const IntermissionWorld = lazy(() => import("./intermission/IntermissionWorld"));
 
 // ---------------------------------------------------------------------------
 // World slot configuration
@@ -89,6 +91,7 @@ const WORLD_SLOTS: WorldSlotConfig[] = [
   { id: "powerhouse",  Component: PowerhouseWorld,   lazy: true,  boundary: true,  feed: true  },
   { id: "lido",        Component: LidoWorld,         lazy: true,  boundary: true,  feed: false },
   { id: "planetarium", Component: PlanetariumWorld,  lazy: true,  boundary: true,  feed: false },
+  { id: "intermission", Component: IntermissionWorld, lazy: true, boundary: true,  feed: false },
 ];
 
 // A flag that turns on the first time a world is wanted and stays on: mount a
@@ -169,6 +172,8 @@ const FOG: Record<WorldId, Fog> = {
   lido: new Fog(0xf1dcec, 30, 150),
   // Violet dark, just enough to soften the far side of the dome's seats.
   planetarium: new Fog(0x120a24, 18, 70),
+  // Indoors, lit and close: only the far end of the reflection dims.
+  intermission: new Fog(0x0a0706, 14, 60),
 };
 const CAMERA_NEAR: Record<WorldId, number> = {
   island: 1,
@@ -179,6 +184,7 @@ const CAMERA_NEAR: Record<WorldId, number> = {
   powerhouse: 0.05,
   lido: 0.05,
   planetarium: 0.05,
+  intermission: 0.05,
 };
 const LEVELS: Record<WorldId, Level> = {
   island: ISLAND_LEVEL,
@@ -189,6 +195,7 @@ const LEVELS: Record<WorldId, Level> = {
   powerhouse: POWERHOUSE_LEVEL,
   lido: LIDO_LEVEL,
   planetarium: PLANETARIUM_LEVEL,
+  intermission: INTERMISSION_LEVEL,
 };
 // Island: straight from the boombox. Cave: out of the TVs. Stockroom: over
 // the warehouse PA, into a big reverberant hall. Mall: muzak from the
@@ -202,6 +209,7 @@ const ACOUSTICS: Record<WorldId, Acoustics> = {
   powerhouse: "plant",
   lido: "pool",
   planetarium: "dome",
+  intermission: "lobby",
 };
 // Indoors the music's placement and falloff are handled by the Web Audio
 // graph (see musicStore), so the base level is simply full. (On the island,

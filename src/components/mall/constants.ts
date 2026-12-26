@@ -22,7 +22,7 @@ export const SHOP_DEPTH = 7;
 export const BAY = 8;
 export const BAY_ZS = [-20, -12, -4, 4, 12, 20];
 
-export type ShopKind = "grille" | "glass" | "vacant" | "agency" | "hotel" | "tv" | "planetarium";
+export type ShopKind = "grille" | "glass" | "vacant" | "agency" | "hotel" | "tv" | "planetarium" | "lift";
 
 export interface Shop {
   unit: string;
@@ -46,7 +46,7 @@ export const SHOPS: Shop[] = [
   { unit: "G03", storey: 0, side: -1, z: -4, name: "ACROPOLIS PIZZA", kind: "grille" },
   { unit: "G04", storey: 0, side: -1, z: 4, name: "PLATO'S COVE HOLIDAYS", kind: "agency", neon: "plato" },
   { unit: "G05", storey: 0, side: -1, z: 12, name: "MARBLE & CO.", kind: "grille" },
-  { unit: "G06", storey: 0, side: -1, z: 20, name: "", kind: "vacant" },
+  { unit: "G06", storey: 0, side: -1, z: 20, name: "HOTEL LIFT", kind: "lift" },
   // Concourse, east.
   { unit: "G07", storey: 0, side: 1, z: -20, name: "HELIOS TANNING", kind: "grille", neon: "helios" },
   { unit: "G08", storey: 0, side: 1, z: -12, name: "ELYSIUM SHOES", kind: "grille" },
@@ -85,6 +85,7 @@ export function storeyY(storey: 0 | 1) {
 const AGENCY = shop("G04");
 const HOTEL = shop("U08");
 const PLANETARIUM = shop("U09");
+const LIFT = shop("G06");
 export const STAFF_DOOR_X = 9;
 export const DOORS: DoorSpot[] = [
   { to: "island", x: -HALF_W, z: AGENCY.z, y: 0, normal: [1, 0] },
@@ -93,6 +94,8 @@ export const DOORS: DoorSpot[] = [
   { to: "stockroom", x: STAFF_DOOR_X, z: -HALF_L + 0.3, y: 0, normal: [0, 1] },
   // The planetarium's door, next to the hotel's, in what was a to-let unit.
   { to: "planetarium", x: HALF_W - 0.3, z: PLANETARIUM.z, y: GALLERY_Y, normal: [-1, 0] },
+  // The lift to the hotel's 22nd floor. The mall has two.
+  { to: "intermission", x: -HALF_W, z: LIFT.z, y: 0, normal: [1, 0] },
 ];
 
 // Escalators: a pair side by side in the atrium, rising north to the

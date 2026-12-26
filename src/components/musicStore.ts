@@ -14,6 +14,8 @@ import {
   COURT_WET_LEVEL,
   DOME_DRY_LEVEL,
   DOME_WET_LEVEL,
+  LOBBY_DRY_LEVEL,
+  LOBBY_WET_LEVEL,
   MALL_DRY_LEVEL,
   MALL_WET_LEVEL,
   PA_DRY_LEVEL,
@@ -32,6 +34,7 @@ import {
   CONCRETE_HALL,
   COURT,
   DOME,
+  CARPETED,
   TILED_POOL,
   TURBINE_HALL,
   driveCurve,
@@ -110,6 +113,8 @@ let autoStartArmed = false;
 // In the planetarium ("dome") it comes from speakers behind the perforated
 // dome: full and soft, in a smooth reverb with the focused echo a dome
 // throws back at its centre, over the projector's fans.
+// In the lift lobby ("lobby") it's lift music: one small ceiling speaker,
+// close and dull, in a room of carpet and curtains.
 // If Web Audio is unavailable, volume falls back to the elements' own volume
 // and there are no effects.
 
@@ -136,6 +141,8 @@ let poolWet: GainNode | null = null;
 let poolWater: GainNode | null = null;
 let domeDry: GainNode | null = null;
 let domeWet: GainNode | null = null;
+let lobbyDry: GainNode | null = null;
+let lobbyWet: GainNode | null = null;
 let ambienceGain: GainNode | null = null;
 let master: GainNode | null = null;
 
@@ -426,6 +433,22 @@ function ensureGraph() {
     domeLow.connect(domeDry).connect(master);
     domeLow.connect(domeVerb).connect(domeWet).connect(master);
 
+    // The lift lobby: a small ceiling speaker, into carpet and curtains.
+    const lobbyHigh = ctx.createBiquadFilter();
+    lobbyHigh.type = "highpass";
+    lobbyHigh.frequency.value = 260;
+    const lobbyLow = ctx.createBiquadFilter();
+    lobbyLow.type = "lowpass";
+    lobbyLow.frequency.value = 2600;
+    lobbyLow.Q.value = 0.7;
+    const lobbyVerb = ctx.createConvolver();
+    lobbyVerb.buffer = hallImpulse(ctx, CARPETED);
+    lobbyDry = ctx.createGain();
+    lobbyWet = ctx.createGain();
+    musicGain.connect(lobbyHigh).connect(lobbyLow);
+    lobbyLow.connect(lobbyDry).connect(master);
+    lobbyLow.connect(lobbyVerb).connect(lobbyWet).connect(master);
+
     musicGain.connect(directGain).connect(master);
     musicGain
       .connect(tvHigh)
@@ -471,7 +494,9 @@ function applyAcoustics(immediate = false) {
     !poolWet ||
     !poolWater ||
     !domeDry ||
-    !domeWet
+    !domeWet ||
+    !lobbyDry ||
+    !lobbyWet
   )
     return;
   const tv = acoustics === "tv";
@@ -481,6 +506,7 @@ function applyAcoustics(immediate = false) {
   const plant = acoustics === "plant";
   const pool = acoustics === "pool";
   const dome = acoustics === "dome";
+  const lobby = acoustics === "lobby";
   const targets: [AudioParam, number][] = [
     [directGain.gain, acoustics === "open" ? 1 : 0],
     [tvGain.gain, tv ? TV_LEVEL : 0],
@@ -498,6 +524,8 @@ function applyAcoustics(immediate = false) {
     [poolWater.gain, pool ? POOL_WATER_LEVEL : 0],
     [domeDry.gain, dome ? DOME_DRY_LEVEL : 0],
     [domeWet.gain, dome ? DOME_WET_LEVEL : 0],
+    [lobbyDry.gain, lobby ? LOBBY_DRY_LEVEL : 0],
+    [lobbyWet.gain, lobby ? LOBBY_WET_LEVEL : 0],
     [ambienceGain.gain, AMBIENCE_LEVEL[acoustics]],
   ];
   loadBed(acoustics);

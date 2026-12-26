@@ -19,6 +19,8 @@ const JUMP_SPEED = 10.5;
 const PITCH_LIMIT = Math.PI / 2 - 0.01;
 // Feet to the top of the head, for colliders with a vertical extent.
 const BODY_HEIGHT = 1.9;
+// From the eyes to the top of the head.
+const HEAD_ROOM = BODY_HEIGHT - PLAYER_EYE_HEIGHT;
 // How far a floor may rise under you and still be walked onto (ramp, step),
 // and how far it may drop away and still be followed down without falling.
 const STEP_UP = 0.6;
@@ -225,6 +227,10 @@ export function usePlayerController(
     // through a floor in one frame, and that floor should still catch them.
     const startFeetY = camera.position.y - PLAYER_EYE_HEIGHT;
     camera.position.addScaledVector(velocity, delta);
+    if (level.ceilingY !== undefined && camera.position.y > level.ceilingY - HEAD_ROOM) {
+      camera.position.y = level.ceilingY - HEAD_ROOM;
+      velocity.y = Math.min(velocity.y, 0);
+    }
     lastJumpPeakY.current = Math.max(lastJumpPeakY.current, camera.position.y);
 
     const { bounds, playerRadius = PLAYER_RADIUS } = level;
