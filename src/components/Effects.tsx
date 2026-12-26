@@ -34,6 +34,8 @@ const GRADE: Partial<Record<WorldId, Grade>> = {
   // A dark dome full of points of light: let the stars and the cove glow,
   // close the corners like a cinema.
   planetarium: { bloom: 0.9, radius: 0.5, vignette: 0.55 },
+  // Not vaporwave: a film still. No colour fringes, more grain, dark corners.
+  intermission: { bloom: 0.5, radius: 0.45, vignette: 0.55, chroma: 0, grain: 0.12 },
 };
 
 // The bloom of three's BloomNode is stronger than postprocessing's for the

@@ -28,6 +28,7 @@ import * as MOTEL from "./motel/constants";
 import * as POWER from "./powerhouse/constants";
 import * as LIDO from "./lido/constants";
 import * as DOME from "./planetarium/constants";
+import * as INTER from "./intermission/constants";
 import type { WorldId } from "./worldStore";
 
 // A level is everything the player controller needs to walk a world: the
@@ -78,6 +79,8 @@ export interface Level {
   // How much room the player takes up, where the default (PLAYER_RADIUS,
   // 1.2 m) is too stout for the furniture. The colliders must then be tight.
   playerRadius?: number;
+  // A ceiling low enough to jump through: the head stops at it.
+  ceilingY?: number;
   spawn: SpawnPoint;
   // Where the player appears when arriving from each neighbouring world: in
   // front of the door they came through, facing into the room.
@@ -323,6 +326,7 @@ export const MALL_LEVEL: Level = {
     cave: inFrontOf(door(MALL_DOORS, "cave"), 3.5),
     stockroom: inFrontOf(door(MALL_DOORS, "stockroom"), 3.5),
     planetarium: inFrontOf(door(MALL_DOORS, "planetarium"), 3.5),
+    intermission: inFrontOf(door(MALL_DOORS, "intermission"), 3.5),
   },
   doors: MALL_DOORS,
 };
@@ -406,4 +410,21 @@ export const PLANETARIUM_LEVEL: Level = {
     mall: inFrontOf(door(PLANETARIUM_DOORS, "mall"), 3.2),
   },
   doors: PLANETARIUM_DOORS,
+};
+
+// The Intermission: a lift lobby, its reflection, and one curtained room that
+// the player is walked round and round (see intermission/constants.ts).
+const INTERMISSION_DOORS: DoorSpot[] = INTER.DOORS;
+
+export const INTERMISSION_LEVEL: Level = {
+  floorY: 0,
+  bounds: INTER.BOUNDS,
+  playerRadius: INTER.PLAYER_RADIUS,
+  ceilingY: INTER.SOFFIT_Y,
+  colliders: [...INTER.COLLIDERS, ...INTERMISSION_DOORS.map(doorFootprint)],
+  spawn: inFrontOf(door(INTERMISSION_DOORS, "mall"), 2.6),
+  arrivals: {
+    mall: inFrontOf(door(INTERMISSION_DOORS, "mall"), 2.6),
+  },
+  doors: INTERMISSION_DOORS,
 };

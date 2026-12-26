@@ -88,6 +88,18 @@ export const DOME: Space = {
   ],
 };
 
+// A low room of carpet, wood and curtains: hardly there at all.
+export const CARPETED: Space = {
+  seconds: 0.9,
+  brightness: 0.45,
+  dulling: 0.35,
+  decay: 3.6,
+  reflections: [
+    [8, 0.3],
+    [17, 0.18],
+  ],
+};
+
 // The mall's glass-and-marble atrium: rings longer and brighter than the
 // concrete hall, with its first reflections further off.
 export const ATRIUM: Space = {

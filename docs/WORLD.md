@@ -66,6 +66,16 @@ The worlds so far, roughly in order of depth:
    again, the right way up: an audience in the dark, looking at a
    projected sky and taking it for the night.*
 
+9. **The Intermission.** Up a lift in the mall that serves floor 22 only
+   (the mall has two): the hotel's lift lobby, all walnut slats, striped
+   carpet and black glass, with a mirror for an end wall that doesn't show
+   you. Where one of the lifts should be there's a red curtain, and behind
+   it a curtained room where a performance is about to resume. Going on,
+   there's always another room. Turn back, and you're out at once, on the
+   other side of the mirror. *Plato's prisoners have never turned their
+   heads; here, that's the only thing that works.* The first world outside
+   the vaporwave wing (see Wings).
+
 The first three go further back, each less dressed up and more honest about
 the island being made. The mall goes the other way, out front, to where the
 island is packaged and sold, and it's the hub: every world opens onto it.
@@ -101,6 +111,9 @@ a door back to each, so it's the hub:
                                next to the hotel)
 ```
 
+The Intermission is off the mall too: the hotel lift, unit G06, on the
+concourse by the south entrance.
+
 | World | Door | Leads to | Where |
 | ----- | ---- | -------- | ----- |
 | island | freestanding door | cave | north edge, left of the sun |
@@ -121,6 +134,8 @@ a door back to each, so it's the hub:
 | mall | STAFF ONLY, service corridor | stockroom | concourse, north wall, under the EXIT sign |
 | mall | AGORA PLANETARIUM | planetarium | upper mall, east side, unit U09 |
 | planetarium | THE AGORA (mall entrance) | mall | foyer, south wall, centre |
+| mall | HOTEL LIFT | intermission | concourse, west side, unit G06 |
+| intermission | the lift that works | mall | lobby, south wall; and again behind the mirror |
 
 ## Tone rules
 
@@ -133,13 +148,33 @@ a door back to each, so it's the hub:
 - Every new world should feel like the next room in the same dream, joined
   to an existing one by a door, and should re-use the island's own props
   wherever it can, because their reuse *is* the point.
-- Keep the palette in the family: pinks, lilac, teal and sunset gradients
-  against something duller (carpet, concrete, fluorescent light, a mall's
-  moonlit blue-grey).
+- Palette and finish belong to the wing a world is in (below).
 - The mall entrance (`mall/MallDoor.tsx`) is the mall showing through: a
   bronze-framed glass shop door with the centre's name on it, a "closed"
   card inside, and the mall at night behind the glass, whatever time it is
   where it stands. Use it only for doors that lead to the mall.
+
+## Wings
+
+Plato's Cove began as one vaporwave place and is growing into a set of
+liminal ones. The tone rules above hold everywhere: nobody present, deadpan,
+never horror, doors that lead somewhere they shouldn't. The look is set by
+the wing, and a world shouldn't borrow another wing's.
+
+- **The vaporwave wing** (worlds 1 to 8). Pinks, lilac, teal and sunset
+  gradients against something duller (carpet, concrete, fluorescent light, a
+  mall's moonlit blue-grey). Neon, bloom, colour fringes. Any new world in
+  this wing keeps the palette and the motifs prominent.
+- **The hotel wing** (the Intermission). Rooms that might be real, a little
+  too quiet. Walnut, brass, black glass and warm hidden light in the hotel;
+  oxblood and bone behind the curtain. No neon, no pink, no colour fringes:
+  a film still, with grain and dark corners (`GRADE` in `Effects.tsx`). The
+  island's props may turn up, as strangers.
+
+A new wing gets an entry here: its colours and materials, its light, its
+grade, its sound, and what it leaves out. When a world is modelled on a real
+place, a film or a series, take the mood and the materials and design the
+rest: no names, characters, music or recognisable copies of a set.
 
 ## Technical rules
 
@@ -192,7 +227,7 @@ a door back to each, so it's the hub:
   stands in front, faces it, checks
   `nearDoor` on every frame, travels with no argument and checks where it
   lands. Rerun it whenever a door, a collider or an arrival moves.
-- **Audio:** `musicStore.ts` has eight acoustics: `open` (island), `tv`
+- **Audio:** `musicStore.ts` has nine acoustics: `open` (island), `tv`
   (cave, panned out of the video wall), `hall` (stockroom: PA horns into a
   synthetic 4 s concrete reverb), `mall` (muzak: summed to mono, small
   ceiling speakers, into a longer, brighter 5.6 s atrium reverb, over the
@@ -205,7 +240,9 @@ a door back to each, so it's the hub:
   over lapping water, rendered once into a looping buffer), and `dome`
   (the planetarium: full-range speakers behind the dome into a smooth
   3.8 s reverb whose first reflection is the dome's focused echo, 76 ms
-  there and back from the wall to the middle, and again at 152 ms).
+  there and back from the wall to the middle, and again at 152 ms),
+  and `lobby` (the Intermission: one small ceiling speaker in a carpeted
+  room, under a second of dull reverb).
   Reverbs are `Space`s passed to `hallImpulse`.
   Each mode also has a recorded **ambience bed** (`BEDS` in `musicStore.ts`,
   `public/sounds/<world>/ambience.mp3`, generated with Stable Audio 3),
@@ -308,13 +345,23 @@ a door back to each, so it's the hub:
   `WaterMesh`), and a `reflector()` mirror stands at the end of the flooded wing, which only
   renders while the camera is near enough to see into it (a plain
   silvered panel stands in from the hall).
+- **Moving the player unseen.** The Intermission's rooms go on for ever
+  because there's one, and `step()` (`intermission/constants.ts`) moves the
+  camera from one curtained passage to an identical one, in a
+  `useWorldFrame`, before the frame is drawn. It only works while nothing
+  outside can be seen from the middle of a passage (`walk.test.ts` checks
+  the sightlines) and nothing gives the passages away: lights stop short of
+  them, and the floor's pattern repeats over the distance moved. Things
+  that change with it are set by hand, not through React state, which would
+  come a frame late.
 - **Player:** radius 1.2, eye height 1.7. Keep walkways at least 2.6 wide.
   A level with close-set furniture can set `playerRadius` (the motel: 0.45)
   and must then fit its colliders tightly; `motel/reach.test.ts` floods the
   level on foot and checks that the stair, the balcony and the gaps are open.
+  `ceilingY` stops a jump going through a low ceiling.
   The door model is an arched double door, 1.9 m wide and 4 m tall.
 - **Debug:** `?qa=1` hides the UI and skips the compatibility gate;
-  `?world=cave|stockroom|mall|motel|powerhouse|lido|planetarium` starts there. Hooks: `window.render_game_to_text`,
+  `?world=cave|stockroom|mall|motel|powerhouse|lido|planetarium|intermission` starts there. Hooks: `window.render_game_to_text`,
   `advanceTime`, `setCameraOrientation(yaw, pitch)`,
   `setPlayerPosition(x, z, y?)` (y is the floor to stand on), `travel(world?)`, `setFeedSegment(i)`,
   `qa_doors()` (the current world's doors) and `qa_renderInfo()` (draw
@@ -1035,3 +1082,37 @@ mall.
   unnoticed.
 - The mall now has two units to let upstairs (U02, U06), one downstairs
   (G06), and the Palm Court food hall still shuttered.
+
+### The Intermission: the first world outside the vaporwave wing
+
+**Added**
+- **The lift lobby, floor 22,** after a real hotel's: slatted walnut over and
+  under a strip of black glass, smooth white stones on its ledge, light from
+  under the walls, a ceiling tray with a hidden glow, carpet striped right
+  across the room, black lift doors etched with hills in brass. Only the
+  lift you came in has its button lit.
+- **The mirror** is a second lobby, built back to front, behind tinted glass.
+  You aren't in it. An usher's jacket stands on the table in front of it,
+  its cap where the head would be; it has its back to you, and so does its
+  reflection. A card explains that reflections are for registered guests.
+  In the guest book everyone arrived at 18:47, and one went back.
+- **The room behind the curtain,** oxblood and bone waves underfoot: two
+  armchairs facing the curtains, a lamp, interval drinks, and a sign with the
+  minutes to go. It's a different room every time: a chair has turned to the
+  door; the lamp has gone but not its light; there's a chair too many; the
+  furniture is on the ceiling; the island's statue is here, and both chairs
+  face it; there's a model of the room on the table. The minutes run out and
+  carry on.
+- **The way out** is to turn back. You come out behind the mirror, where the
+  signs read backwards. Go in, on, and back again to put it right. The lift
+  works on both sides.
+
+**Plumbing changed**: `Level.ceilingY`; a `lobby` acoustic; a ninth world;
+unit G06 in the mall is no longer to let.
+
+**Open threads**
+- The other lifts on floor 22 lead nowhere yet. The lobby could become the
+  hub between wings, with a lift to each.
+- Floors other than 22: the corridor, with its room numbers.
+- What the performance is, and who the jacket belongs to.
+- The mall is the same on both sides of the mirror. It needn't be.

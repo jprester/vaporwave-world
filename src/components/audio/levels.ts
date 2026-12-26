@@ -11,7 +11,8 @@ export type Acoustics =
   | "court"
   | "plant"
   | "pool"
-  | "dome";
+  | "dome"
+  | "lobby";
 
 export const TV_LEVEL = 1.1;
 export const PA_DRY_LEVEL = 0.35;
@@ -33,6 +34,9 @@ export const POOL_WATER_LEVEL = 1;
 // The dome: speakers behind the screen, half heard direct, half focused back.
 export const DOME_DRY_LEVEL = 0.4;
 export const DOME_WET_LEVEL = 0.85;
+// The lift lobby: one small ceiling speaker, and carpet everywhere.
+export const LOBBY_DRY_LEVEL = 0.4;
+export const LOBBY_WET_LEVEL = 0.5;
 
 export const AMBIENCE_LEVEL: Record<Acoustics, number> = {
   open: 0,
@@ -43,6 +47,7 @@ export const AMBIENCE_LEVEL: Record<Acoustics, number> = {
   plant: 0.6,
   pool: 0.2,
   dome: 0.25,
+  lobby: 0.25,
 };
 
 // Recorded beds: one looping ambience per space, generated with Stable Audio 3
@@ -62,4 +67,5 @@ export const BEDS: Record<Acoustics, { url: string; level: number }> = {
   plant: { url: "/sounds/powerhouse/ambience.mp3", level: 0.5 },
   pool: { url: "/sounds/lido/ambience.mp3", level: 0.3 },
   dome: { url: "/sounds/planetarium/ambience.mp3", level: 0.4 },
+  lobby: { url: "/sounds/intermission/ambience.mp3", level: 0.4 },
 };

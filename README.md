@@ -18,6 +18,7 @@ A first-person **vaporwave 3D experience** — a liminal poolroom platform drift
 - **Door #11** — the stockroom has kept a spare door tagged "NOT YET HUNG, DESTINATION: TBC" since the first round. It has been hung now, and there's firelight under it. Behind it is where the golden hour comes from: a cold, high turbine hall with three generators, a control gallery up a steel stair, a spare moon on the crane, and at the far end the fire itself. It has its own long, dark acoustic over the hum of the machines
 - **The pool plant** — a little stucco hut in the motel courtyard, aqua light under its door. Behind it, the Lido: white-tiled poolrooms with pastel bands, a long pool under a ceiling that is a sunset sky, and at the far end a sun that is only half there. The water supplies the other half. There are flooded rooms of piers that go on forever, changing cubicles, a sun terrace up the stairs and a slide that is closed. The music comes through underwater speakers into a long, bright, wet-tile reverb, over lapping water
 - **Unit U09** — one of the to-let units on the mall's upper gallery has been let, and painted out in stars. Behind it is the night: a violet foyer with a ticket booth, and a dome over rings of pink velvet recliners where a star projector shows the sky over the island at 18:47, sunset held in the west. Look for the constellations; you will recognise them. It has its own soft, focused dome acoustic over the projector's fans
+- **The hotel lift** — on the mall's concourse, a lift that serves floor 22 only, in a building with two. It's the way into the first world that isn't vaporwave: a hushed, wood-slatted lift lobby with a mirror that doesn't show you, and a red curtain where one of the lifts should be. Bring your sense of direction
 - **First-person walk camera** — custom kinematic controller with acceleration, gravity, and jumping
 - **Vaporwave grade** — bloom, chromatic aberration, film noise, and vignette, per world (not every world gets it)
 
@@ -26,7 +27,7 @@ A first-person **vaporwave 3D experience** — a liminal poolroom platform drift
 | ![Pool](docs/screenshots/pool.jpg)                   | ![Ocean](docs/screenshots/ocean.jpg)        |
 | ![Neon](docs/screenshots/neon.jpg)                   | ![Sunset Motel](docs/screenshots/motel.jpg) |
 | ![The powerhouse](docs/screenshots/powerhouse.jpg)   | ![The Lido](docs/screenshots/lido.jpg)      |
-| ![The planetarium](docs/screenshots/planetarium.jpg) |                                             |
+| ![The planetarium](docs/screenshots/planetarium.jpg) | ![Floor 22](docs/screenshots/intermission.jpg) |
 
 ## Tech stack
 
@@ -109,6 +110,8 @@ src/
     │                     #   half sun, the mirror (lazy-loaded; spoilers in docs/WORLD.md)
     ├── planetarium/      # Behind unit U09 in the mall: the foyer, the dome,
     │                     #   the projector (lazy-loaded; spoilers in docs/WORLD.md)
+    ├── intermission/     # Up the mall's hotel lift: the lobby on floor 22, and
+    │                     #   the curtain (lazy-loaded; spoilers in docs/WORLD.md)
     ├── MusicPlayer.tsx   # Boombox: distance-based volume, proximity detection
     ├── musicStore.ts     # Tracks, play/pause/mute, Web Audio graph + acoustics
     │                     #   per world (open air, TV speaker, PA + hall reverb,
@@ -140,7 +143,7 @@ npm run dev                                            # serves :3000
 npm run shot -- --out screenshots/sun.png --pitch 0.05 # capture a frame
 ```
 
-Appending `?qa=1` to the URL hides the Leva panel and HUD for clean captures, and `?world=cave`, `?world=stockroom`, `?world=mall`, `?world=motel`, `?world=powerhouse`, `?world=lido` or `?world=planetarium` starts in that world. In QA mode, `window.travel("cave")` (and so on) goes through a door from the console. See `scripts/shot.mjs` for all flags (`--yaw`, `--pitch`, `--x`/`--z`, `--frames`, etc.). The QA scripts drive the Google Chrome installed on the machine with the real GPU by default; set `BROWSER_CHANNEL=chromium` (after `npx playwright install chromium`), `CHROMIUM_PATH` for an explicit browser binary, or `SOFTWARE_GL=1` (or `--swiftshader`) to fall back to SwiftShader on machines without a GPU.
+Appending `?qa=1` to the URL hides the Leva panel and HUD for clean captures, and `?world=cave`, `?world=stockroom`, `?world=mall`, `?world=motel`, `?world=powerhouse`, `?world=lido`, `?world=planetarium` or `?world=intermission` starts in that world. In QA mode, `window.travel("cave")` (and so on) goes through a door from the console. See `scripts/shot.mjs` for all flags (`--yaw`, `--pitch`, `--x`/`--z`, `--frames`, etc.). The QA scripts drive the Google Chrome installed on the machine with the real GPU by default; set `BROWSER_CHANNEL=chromium` (after `npx playwright install chromium`), `CHROMIUM_PATH` for an explicit browser binary, or `SOFTWARE_GL=1` (or `--swiftshader`) to fall back to SwiftShader on machines without a GPU.
 
 To check that every door works the way a player uses it (stand at it, look at it, open it, arrive in front of the right door on the other side), run the door test against the dev server:
 

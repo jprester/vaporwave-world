@@ -1,4 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { buildCallPlate, buildLiftDoors, useLiftMaterials } from "../intermission/Lift";
+import { KitMeshes, type Kit } from "../motel/kit";
 import { useGLTF, useTexture } from "@react-three/drei";
 import CanvasText from "../CanvasText";
 import { useWorldFrame } from "../WorldActive";
@@ -126,6 +128,7 @@ export default function Storefronts({
           {s.kind === "tv" && <TvWindow shared={shared} feed={feed} />}
           {s.kind === "hotel" && <HotelEntrance />}
           {s.kind === "planetarium" && <PlanetariumEntrance />}
+          {s.kind === "lift" && <LiftEntrance />}
           {s.neon && s.neon !== "plato" && <ShopNeon kind={s.neon} active={active} />}
         </group>
       ))}
@@ -809,6 +812,61 @@ function PlanetariumEntrance() {
         </mesh>
       </group>
       <pointLight position={[0, 3.2, 2.0]} color="#c9a0ff" intensity={1.5} distance={6} decay={2} />
+    </>
+  );
+}
+
+const LIFT_FRAME: [number, number] = [1.7, 2.6];
+
+// Unit G06, on the concourse: a lift belonging to the hotel, in a wall of
+// black stone. The mall has two floors; it's waiting on the twenty-second.
+function LiftEntrance() {
+  const lift = useLiftMaterials();
+  const m = useMaterials(
+    () => ({
+      stone: new MeshStandardMaterial({ color: "#3a3038", roughness: 0.3, metalness: 0.2 }),
+      brass: new MeshStandardMaterial({ color: "#c69a52", roughness: 0.3, metalness: 0.6 }),
+      floor: new MeshBasicMaterial({
+        map: makeSignTexture(["22"], { w: 256, h: 128, size: 92, bg: "#0b0908", fg: "#ffb65c" }),
+        color: new Color(1.5, 1.5, 1.5),
+        toneMapped: false,
+      }),
+      plaque: new MeshStandardMaterial({
+        map: makeSignTexture(["HOTEL GUESTS", "This lift serves floor 22 only"], {
+          w: 512,
+          h: 192,
+          size: 46,
+          bg: "#d9b46a",
+          fg: "#1c1a22",
+        }),
+        metalness: 0.4,
+        roughness: 0.35,
+      }),
+    }),
+    [],
+  );
+  const build = useCallback(
+    (kit: Kit) => {
+      const [w, h] = LIFT_FRAME;
+      const side = (OPENING_W - w) / 2;
+      for (const s of [-1, 1]) {
+        kit.box(m.stone, [side, OPENING_H, 0.1], [s * (w / 2 + side / 2), OPENING_H / 2, -0.03]);
+        kit.box(m.brass, [0.05, h, 0.16], [s * (w / 2 - 0.02), h / 2, 0]);
+      }
+      kit.box(m.stone, [w, OPENING_H - h, 0.1], [0, (OPENING_H + h) / 2, -0.03]);
+      kit.box(m.brass, [w + 0.01, 0.05, 0.16], [0, h, 0]);
+      kit.at([0, 0.01, -0.03], 0, () => buildLiftDoors(kit, lift, w - 0.08, h - 0.03));
+      buildCallPlate(kit, lift, 1.2, 1.15, 0.02, true);
+      kit.box(m.brass, [0.62, 0.32, 0.03], [0, h + 0.3, 0.03]);
+      kit.plane(m.floor, 0.56, 0.26, [0, h + 0.3, 0.048]);
+      kit.plane(m.plaque, 0.9, 0.34, [1.75, 1.65, 0.03]);
+    },
+    [m, lift],
+  );
+  return (
+    <>
+      <KitMeshes name="hotel-lift" build={build} />
+      <pointLight position={[0, 3.0, 1.6]} color="#ffc98a" intensity={3} distance={7} decay={2} />
     </>
   );
 }
